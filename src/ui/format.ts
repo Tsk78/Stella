@@ -26,17 +26,21 @@ export function age(at: number, now = Date.now()): string {
   return plural(Math.round(h / 24), 'day');
 }
 
+/** Group colours as CSS, muted per theme (tokens.css). */
 export const DOT: Record<GroupColor, string> = {
-  grey: '#8A8984',
-  blue: '#4A6FD8',
-  red: '#D2554A',
-  yellow: '#C9A227',
-  green: '#3F8A5A',
-  pink: '#C45A8C',
-  purple: '#7A5BC4',
-  cyan: '#2E9BB0',
-  orange: '#C7792E',
+  grey: 'var(--g-grey)',
+  blue: 'var(--g-blue)',
+  red: 'var(--g-red)',
+  yellow: 'var(--g-yellow)',
+  green: 'var(--g-green)',
+  pink: 'var(--g-pink)',
+  purple: 'var(--g-purple)',
+  cyan: 'var(--g-cyan)',
+  orange: 'var(--g-orange)',
 };
+
+/** The browser this build is for, as people call it. */
+export const browserName = import.meta.env.BROWSER === 'safari' ? 'Safari' : 'Brave';
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 

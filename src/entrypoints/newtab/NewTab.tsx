@@ -3,7 +3,7 @@ import { browser } from 'wxt/browser';
 import { send, type GroupView, type Overview, type WorkingSetView } from '../../lib/messages';
 import { syncStatus, resumeSync, type SyncStatus } from '../../lib/fileSync';
 import { Search, SEARCH_SHORTCUT } from '../../ui/Search';
-import { age, plural, timeAgo } from '../../ui/format';
+import { age, DOT, plural, timeAgo } from '../../ui/format';
 import { useOverview } from '../../ui/hooks';
 import { Star } from '../../ui/icons';
 import { Anchor, Atom, Compass, Constellation } from './Sky';
@@ -48,7 +48,7 @@ export function NewTab() {
         <Compass />
         <Anchor />
         <div class="nt-brand">
-          <Star />
+          <Star size={64} />
           <h1>Stella</h1>
         </div>
         <div class="nt-search st-dark">
@@ -133,7 +133,7 @@ function WorkingCard({ working, fallback, revealed }: { working?: WorkingSetView
       <h2>{title}</h2>
       <p class="nt-sub">{sub}</p>
       <div class="nt-cons">
-        <Constellation items={tabs.slice(0, 6).map((t) => ({ id: t.id, title: t.title }))} width={468} height={270} revealed={revealed} />
+        <Constellation items={tabs.slice(0, 6).map((t) => ({ id: t.id, title: t.title }))} revealed={revealed} />
       </div>
       <div class="nt-actions">
         <button class="nt-primary" onClick={() => tabs[0] && void send({ type: 'focusTab', tabId: tabs[0].id })}>Go back to it</button>
@@ -155,7 +155,7 @@ function ParkedCard({ parked }: { parked: GroupView[] }) {
         {parked.slice(0, 4).map((g) => (
           <li>
             <div class="truncate">
-              <div class="nt-item">{g.title}</div>
+              <div class="nt-item"><span class="nt-gdot" style={{ background: DOT[g.color] }} />{g.title}</div>
               <div class="nt-faint">
                 {plural(g.tabCount, 'tab')} · {g.parkedAt ? age(g.parkedAt) : ''}
                 {g.note ? ` · ${g.note}` : ''}
@@ -187,9 +187,9 @@ function AlsoOpen({ item, revealed }: { item?: WorkingSetView | GroupView; revea
     <div class="frost2 nt-small">
       <div class="nt-kicker">Also open</div>
       <div style={{ margin: '14px 0 10px' }}>
-        <Constellation items={tabs.slice(0, 4).map((t) => ({ id: t.id, title: t.title }))} width={176} height={64} revealed={revealed} labels={false} small />
+        <Constellation items={tabs.slice(0, 4).map((t) => ({ id: t.id, title: t.title }))} revealed={revealed} labels={false} small />
       </div>
-      <div class="nt-item truncate">{name}</div>
+      <div class="nt-item truncate">{!isSet && <span class="nt-gdot" style={{ background: DOT[item.color] }} />}{name}</div>
       <div class="nt-faint">{plural(tabs.length, 'tab')} · {timeAgo(when)}</div>
       <button
         class="nt-link"

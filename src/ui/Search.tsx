@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { searchItems, type SearchHit } from '../core/search';
 import { send, type SearchEntry } from '../lib/messages';
 import { Favicon, SearchIcon } from './icons';
-import { hostLabel, isMac, plural } from './format';
+import { DOT, hostLabel, isMac, plural } from './format';
 
 const SECTION: Record<SearchEntry['kind'], string> = { tab: 'Open tabs', parked: 'Parked', archived: 'Saved' };
 
@@ -136,15 +136,16 @@ export function Search({ onClose, onOpened, placeholder = 'Search tabs, groups, 
                     id={`st-r-${i}`}
                     role="option"
                     aria-selected={i === sel}
-                    class="st-row"
+                    class={`st-row${e.groupColor ? ' st-row-g' : ''}`}
+                    style={e.groupColor ? { '--gc': DOT[e.groupColor] } : undefined}
                     onMouseMove={() => setSel(i)}
                     onClick={() => void open(h)}
                   >
-                    {e.kind === 'tab' ? <Favicon url={e.favIconUrl} /> : <span class={`st-glyph st-${e.kind}`} aria-hidden="true" />}
+                    {e.kind === 'tab' ? <Favicon url={e.favIconUrl} page={e.url} /> : <span class={`st-glyph st-${e.kind}`} aria-hidden="true" />}
                     <span class="st-main">
                       <span class="st-title"><Highlight text={e.title || hostLabel(e.url)} ranges={h.titleRanges} /></span>
                       <span class="st-meta">
-                        {meta}
+                        {e.kind === 'tab' && e.group ? <span class="st-group">{meta}</span> : meta}
                         {e.kind === 'tab' && e.url ? <> · {hostLabel(e.url)}</> : null}
                       </span>
                       {h.matchedNote && e.note ? <span class="st-note">Note: {e.note}</span> : null}

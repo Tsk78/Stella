@@ -45,6 +45,8 @@ export interface SearchEntry extends SearchItem {
   groupTitle?: string;
   archivedId?: string;
   favIconUrl?: string;
+  /** Colour of the tab's or parked group's group, for a quiet colour cue. */
+  groupColor?: GroupColor;
   tabCount?: number;
   profileName?: string;
 }

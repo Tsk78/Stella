@@ -9,12 +9,15 @@ export default defineConfig({
   vite: () => ({
     plugins: [preact()],
   }),
-  manifest: ({ mode }) => ({
+  manifest: ({ mode, browser }) => ({
     name: mode === 'development' ? 'Stella (dev)' : 'Stella',
     version: '0.1.0',
     description: 'Groups your tabs automatically, based on how you actually work.',
-    minimum_chrome_version: '121',
-    permissions: ['tabs', 'tabGroups', 'storage', 'unlimitedStorage', 'alarms', 'scripting', 'activeTab'],
+    // Safari has no tabGroups API: Stella keeps Safari groups itself (src/lib/strip/safari.ts).
+    ...(browser === 'safari'
+      ? { browser_specific_settings: { safari: { strict_min_version: '17.0' } } }
+      : { minimum_chrome_version: '121' }),
+    permissions: ['tabs', ...(browser === 'safari' ? [] : ['tabGroups']), 'storage', 'unlimitedStorage', 'alarms', 'scripting', 'activeTab'],
     // Needed to draw quick search, prompts and undo toasts on the page you are on,
     // and to check for unsaved form input before parking. Stella never sends data anywhere.
     host_permissions: ['<all_urls>'],
