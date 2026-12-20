@@ -11,6 +11,7 @@ export default defineConfig({
   }),
   manifest: ({ mode }) => ({
     name: mode === 'development' ? 'Stella (dev)' : 'Stella',
+    version: '0.1.0',
     description: 'Groups your tabs automatically, based on how you actually work.',
     minimum_chrome_version: '121',
     permissions: ['tabs', 'tabGroups', 'storage', 'unlimitedStorage', 'alarms', 'scripting', 'activeTab'],
