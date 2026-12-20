@@ -47,6 +47,12 @@ export async function discardTabs(tabs: TabLite[]): Promise<number[]> {
 export const chromiumStrip: TabStrip = {
   caps: { nativeGroups: true, discard: true },
 
+  start() {},
+
+  async reconcile() {},
+
+  async forget() {},
+
   async toLite(tabs) {
     return tabs.map(liteTab);
   },

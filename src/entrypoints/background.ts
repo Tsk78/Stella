@@ -18,6 +18,7 @@ import {
   type Global, type LogEntry, type ProfileData, type Session, type UndoOp,
 } from '../lib/state';
 import { allGroups, allTabs, applyMoves, closeTabs, colorFor, focusTab, groupTabs, markOwn, runUndo, strip } from '../lib/tabs';
+import type { StoredTab } from '../lib/strip';
 
 const LOG_MAX = 100;
 const SNAPSHOT_KEEP = 12;
@@ -33,12 +34,18 @@ export default defineBackground(() => {
     return run;
   };
 
+  // Safari keeps groups itself and must match them to tabs again after a restart.
+  strip.start();
+  void serial(() => strip.reconcile());
+
   // ---------- context ----------
 
   async function snapshotWorld() {
     const [rawTabs, groups, g, p, s] = await Promise.all([allTabs(), allGroups(), getGlobal(), getProfileData(), getSession()]);
     const tabs = await strip.toLite(rawTabs);
-    return { rawTabs, tabs, groups, g, p, s };
+    const stored = new Map<number, StoredTab[]>();
+    if (!strip.caps.discard) for (const gr of groups) stored.set(gr.id, await strip.storedTabs(gr.id));
+    return { rawTabs, tabs, groups, g, p, s, stored };
   }
 
   function makeCtx(tabs: TabLite[], groups: GroupLite[], g: Global, p: ProfileData, s: Session): ClassifyContext {
@@ -169,7 +176,11 @@ export default defineBackground(() => {
       if (m) delete m.parkedAt;
     });
     const groups = await strip.findGroups({ title });
-    for (const g of groups) await strip.updateGroup(g.id, { collapsed: false }).catch(() => undefined);
+    for (const g of groups) {
+      // Where parking closed the tabs, undoing it means opening them again.
+      if (!strip.caps.discard) await strip.wake(g.id);
+      else await strip.updateGroup(g.id, { collapsed: false }).catch(() => undefined);
+    }
   }
 
   async function wakeGroup(groupId: number) {
@@ -198,7 +209,9 @@ export default defineBackground(() => {
     for (const gr of idle) await parkGroup(gr.id, { auto: true });
 
     // Daily tab budget.
-    if (g.settings.tabBudget > 0) {
+    if (g.settings.tabBudget > 0 && !strip.caps.discard) {
+      await budgetByGroups(g.settings.tabBudget, busy);
+    } else if (g.settings.tabBudget > 0) {
       const fresh = await strip.toLite(await allTabs());
       const victims = budgetVictims(fresh, g.settings.tabBudget, busy);
       if (victims.length) {
@@ -210,6 +223,26 @@ export default defineBackground(() => {
       }
     }
     await updateBadge();
+  }
+
+  /**
+   * Safari cannot unload single tabs, and closing loose tabs would lose them. So the budget
+   * parks whole groups, least recently used first, and leaves ungrouped tabs alone.
+   */
+  async function budgetByGroups(budget: number, busy: Set<number>) {
+    const { tabs, groups, p } = await snapshotWorld();
+    let open = tabs.length;
+    if (open <= budget) return;
+    const candidates = groups
+      .filter((gr) => !p.groupMeta[gr.title]?.parkedAt)
+      .map((gr) => ({ gr, members: tabs.filter((t) => t.groupId === gr.id) }))
+      .filter(({ members }) => members.length && !members.some((t) => t.active || t.audible || busy.has(t.id)))
+      .sort((a, b) => lastUsed(a.members) - lastUsed(b.members));
+    for (const { gr, members } of candidates) {
+      if (open <= budget) break;
+      await parkGroup(gr.id, { auto: true });
+      open -= members.length;
+    }
   }
 
   // ---------- working sets & suggestions ----------
@@ -338,23 +371,25 @@ export default defineBackground(() => {
   // ---------- overview, search, review ----------
 
   async function overview(): Promise<Overview> {
-    const { rawTabs, tabs, groups, g, p, s } = await snapshotWorld();
+    const { rawTabs, tabs, groups, g, p, s, stored } = await snapshotWorld();
     const now = Date.now();
     const fav = new Map(rawTabs.map((t) => [t.id!, t.favIconUrl]));
     const groupViews: GroupView[] = groups.map((gr) => {
       const members = tabs.filter((t) => t.groupId === gr.id).sort((a, b) => a.index - b.index);
       const meta = p.groupMeta[gr.title];
+      // Tabs a Safari group closed when it was parked. Negative ids: they are not open.
+      const kept = (stored.get(gr.id) ?? []).map((t, i) => ({ id: -1 - i, title: t.title, url: t.url, favIconUrl: undefined, discarded: true }));
       return {
         id: gr.id,
         windowId: gr.windowId,
         title: gr.title || 'Untitled group',
         color: gr.color,
-        tabCount: members.length,
+        tabCount: members.length + kept.length,
         parked: !!meta?.parkedAt,
         parkedAt: meta?.parkedAt,
         lastUsed: lastUsed(members),
         note: meta?.note,
-        tabs: members.map((t) => ({ id: t.id, title: t.title, url: t.url, favIconUrl: fav.get(t.id), discarded: t.discarded })),
+        tabs: [...members.map((t) => ({ id: t.id, title: t.title, url: t.url, favIconUrl: fav.get(t.id), discarded: t.discarded })), ...kept],
       };
     });
     const byId = new Map(tabs.map((t) => [t.id, t]));
@@ -365,7 +400,7 @@ export default defineBackground(() => {
         tabs: w.tabIds.map((id) => byId.get(id)).filter((t): t is TabLite => !!t).map((t) => ({ id: t.id, title: t.title, url: t.url, favIconUrl: fav.get(t.id) })),
       }))
       .sort((a, b) => b.lastTouched - a.lastTouched);
-    const review = buildReview(tabs, groups, p, now, g);
+    const review = buildReview(tabs, groups, p, now, g, stored);
     const profile = g.profiles.find((x) => x.id === g.activeProfile) ?? g.profiles[0];
     return {
       settings: g.settings,
@@ -383,32 +418,33 @@ export default defineBackground(() => {
     };
   }
 
-  function parkedInfo(tabs: TabLite[], groups: GroupLite[], p: ProfileData, now: number): ParkedInfo[] {
+  function parkedInfo(tabs: TabLite[], groups: GroupLite[], p: ProfileData, now: number, stored: Map<number, StoredTab[]>): ParkedInfo[] {
     return groups
       .filter((gr) => p.groupMeta[gr.title]?.parkedAt && (p.groupMeta[gr.title]?.keptUntil ?? 0) < now)
       .map((gr) => {
         const m = p.groupMeta[gr.title]!;
         const members = tabs.filter((t) => t.groupId === gr.id);
-        return { title: gr.title, tabCount: members.length, lastOpened: m.lastOpened ?? lastUsed(members), note: m.note };
+        return { title: gr.title, tabCount: members.length + (stored.get(gr.id)?.length ?? 0), lastOpened: m.lastOpened ?? lastUsed(members), note: m.note };
       });
   }
 
-  function buildReview(tabs: TabLite[], groups: GroupLite[], p: ProfileData, now: number, g: Global): ReviewData {
+  function buildReview(tabs: TabLite[], groups: GroupLite[], p: ProfileData, now: number, g: Global, stored: Map<number, StoredTab[]>): ReviewData {
     return {
-      stale: staleParked(parkedInfo(tabs, groups, p, now), now, g.settings.staleDays),
+      stale: staleParked(parkedInfo(tabs, groups, p, now, stored), now, g.settings.staleDays),
       duplicates: crossGroupDuplicates(tabs, groups),
     };
   }
 
   async function reviewData(): Promise<ReviewData> {
-    const { tabs, groups, g, p } = await snapshotWorld();
-    return buildReview(tabs, groups, p, Date.now(), g);
+    const { tabs, groups, g, p, stored } = await snapshotWorld();
+    return buildReview(tabs, groups, p, Date.now(), g, stored);
   }
 
   async function reviewApply(msg: Extract<Msg, { type: 'reviewApply' }>) {
-    const { tabs, groups } = await snapshotWorld();
+    const { tabs, groups, stored } = await snapshotWorld();
     const now = Date.now();
     const toClose: number[] = [];
+    const forget: number[] = [];
     const archive: StoredGroup[] = [];
     for (const d of msg.groups) {
       const gr = groups.find((x) => x.title === d.title);
@@ -422,9 +458,10 @@ export default defineBackground(() => {
       }
       if (d.decision === 'archive') {
         const meta = (await getProfileData()).groupMeta[d.title];
-        archive.push({ id: uid(), title: d.title, color: gr.color, note: meta?.note, archivedAt: now, source: 'archive', tabs: members.map((t) => ({ url: t.url, title: t.title })) });
+        archive.push({ id: uid(), title: d.title, color: gr.color, note: meta?.note, archivedAt: now, source: 'archive', tabs: [...members.map((t) => ({ url: t.url, title: t.title })), ...(stored.get(gr.id) ?? [])] });
       }
       toClose.push(...members.map((t) => t.id));
+      forget.push(gr.id);
       await updateProfileData((p) => {
         delete p.groupMeta[d.title];
       });
@@ -436,6 +473,7 @@ export default defineBackground(() => {
     }
     if (archive.length) await updateProfileData((p) => void (p.archived = [...archive, ...p.archived]));
     const ops: UndoOp[] = [...archive.map((a) => ({ kind: 'unarchive' as const, id: a.id })), ...(await closeTabs([...new Set(toClose)]))];
+    for (const id of forget) await strip.forget(id);
     await log('Weekly cleanup', ops, false);
     await updateGlobal((g) => void (g.lastReviewAt = now));
     await updateBadge();
@@ -443,7 +481,7 @@ export default defineBackground(() => {
   }
 
   async function searchData(allProfiles: boolean): Promise<SearchEntry[]> {
-    const { rawTabs, tabs, groups, g, p } = await snapshotWorld();
+    const { rawTabs, tabs, groups, g, p, stored } = await snapshotWorld();
     const gById = new Map(groups.map((x) => [x.id, x]));
     const entries: SearchEntry[] = [];
     const mru = (await getSession()).mru;
@@ -459,8 +497,8 @@ export default defineBackground(() => {
     for (const gr of groups) {
       const m = p.groupMeta[gr.title];
       if (!m?.parkedAt) continue;
-      const members = tabs.filter((t) => t.groupId === gr.id);
-      entries.push({ key: `p${gr.id}`, kind: 'parked', title: gr.title, url: members.map((t) => t.url).join(' '), note: m.note, groupTitle: gr.title, tabCount: members.length });
+      const members = [...tabs.filter((t) => t.groupId === gr.id), ...(stored.get(gr.id) ?? [])];
+      entries.push({ key: `p${gr.id}`, kind: 'parked', title: gr.title, url: members.map((t) => t.url + ' ' + t.title).join(' '), note: m.note, groupTitle: gr.title, tabCount: members.length });
     }
     const profiles = allProfiles ? g.profiles : g.profiles.filter((x) => x.id === g.activeProfile);
     for (const prof of profiles) {
@@ -516,8 +554,9 @@ export default defineBackground(() => {
   // ---------- snapshots & files ----------
 
   async function buildFile(): Promise<StellaFile> {
-    const { tabs, groups, g, p } = await snapshotWorld();
-    const windows = [...new Set(tabs.map((t) => t.windowId))].map((wid) => {
+    const { tabs, groups, g, p, stored } = await snapshotWorld();
+    // Groups count too: a parked Safari group can outlive every tab of its window.
+    const windows = [...new Set([...tabs.map((t) => t.windowId), ...groups.map((gr) => gr.windowId)])].map((wid) => {
       const wt = tabs.filter((t) => t.windowId === wid).sort((a, b) => a.index - b.index);
       return {
         groups: groups
@@ -527,7 +566,7 @@ export default defineBackground(() => {
             color: gr.color,
             parked: !!p.groupMeta[gr.title]?.parkedAt,
             note: p.groupMeta[gr.title]?.note,
-            tabs: wt.filter((t) => t.groupId === gr.id).map((t) => ({ url: t.url, title: t.title, pinned: t.pinned || undefined })),
+            tabs: [...wt.filter((t) => t.groupId === gr.id).map((t) => ({ url: t.url, title: t.title, pinned: t.pinned || undefined })), ...(stored.get(gr.id) ?? [])],
           })),
         ungrouped: wt.filter((t) => t.groupId === NO_GROUP && !isInternal(t.url)).map((t) => ({ url: t.url, title: t.title, pinned: t.pinned || undefined })),
       };
@@ -574,8 +613,8 @@ export default defineBackground(() => {
     let text = '';
     if (s.pending) text = '1';
     else {
-      const { tabs, groups, p } = await snapshotWorld();
-      if (reviewDue(g.lastReviewAt, Date.now(), buildReview(tabs, groups, p, Date.now(), g))) text = '•';
+      const { tabs, groups, p, stored } = await snapshotWorld();
+      if (reviewDue(g.lastReviewAt, Date.now(), buildReview(tabs, groups, p, Date.now(), g, stored))) text = '•';
     }
     await browser.action.setBadgeBackgroundColor({ color: '#2C4BD1' });
     await browser.action.setBadgeText({ text });
@@ -689,7 +728,8 @@ export default defineBackground(() => {
       // Opening a parked group's tab wakes the group's bookkeeping.
       const tab = await browser.tabs.get(tabId).catch(() => null);
       const gid = tab ? await strip.groupIdOf(tab) : NO_GROUP;
-      if (gid !== NO_GROUP) {
+      // On Safari the rest of a parked group is closed: one open tab does not wake it.
+      if (gid !== NO_GROUP && !(await strip.storedTabs(gid)).length) {
         const gr = await strip.getGroup(gid);
         if (gr?.title) {
           await updateProfileData((p) => {
@@ -760,6 +800,7 @@ export default defineBackground(() => {
       case 'wake':
         return wakeGroup(msg.groupId);
       case 'focusGroup': {
+        if ((await strip.storedTabs(msg.groupId)).length) return wakeGroup(msg.groupId);
         const [t] = await strip.tabsInGroup(msg.groupId);
         await strip.updateGroup(msg.groupId, { collapsed: false }).catch(() => undefined);
         if (t?.id != null) await focusTab(t.id);

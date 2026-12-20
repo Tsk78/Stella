@@ -17,10 +17,8 @@ export interface StripCaps {
   discard: boolean;
 }
 
-export interface StoredTab {
-  url: string;
-  title: string;
-}
+export type { StoredTab } from '../../core/virtualGroups';
+import type { StoredTab } from '../../core/virtualGroups';
 
 export interface GroupPatch {
   title?: string;
@@ -30,6 +28,10 @@ export interface GroupPatch {
 
 export interface TabStrip {
   readonly caps: StripCaps;
+  /** Register the adapter's own listeners. Called once when the background worker starts. */
+  start(): void;
+  /** Match stored groups to open tabs again, for browsers whose tab ids change on restart. */
+  reconcile(): Promise<void>;
   /** Turn raw tabs into the plain shape the rules engine reads, with group ids filled in. */
   toLite(tabs: Tab[]): Promise<TabLite[]>;
   groupIdOf(tab: Tab): Promise<number>;
@@ -43,6 +45,8 @@ export interface TabStrip {
   tabsInGroup(groupId: number): Promise<Tab[]>;
   /** Tabs a parked group holds that are not open. Always empty where parking keeps tabs open. */
   storedTabs(groupId: number): Promise<StoredTab[]>;
+  /** Drop a group Stella keeps itself once its tabs are closed for good. No-op for native groups. */
+  forget(groupId: number): Promise<void>;
   /** Unload a group's tabs. Returns the ids of tabs that were unloaded or closed. */
   park(groupId: number, tabs: TabLite[]): Promise<number[]>;
   /** Load a parked group again. Returns a tab to focus. */

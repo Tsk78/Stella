@@ -38,6 +38,9 @@ export const DOT: Record<GroupColor, string> = {
   orange: '#C7792E',
 };
 
+/** The browser this build is for, as people call it. */
+export const browserName = import.meta.env.BROWSER === 'safari' ? 'Safari' : 'Brave';
+
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /** Render a Chromium shortcut string the way the platform writes it. */

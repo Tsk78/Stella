@@ -7,7 +7,7 @@ import { chooseSyncFile, download, resumeSync, stopSync, syncStatus, type SyncSt
 import { send } from '../../lib/messages';
 import type { LogEntry } from '../../lib/state';
 import { uid } from '../../lib/state';
-import { plural, prettyShortcut, timeAgo } from '../../ui/format';
+import { browserName, plural, prettyShortcut, timeAgo } from '../../ui/format';
 import { useOverview } from '../../ui/hooks';
 import { Mark } from '../../ui/icons';
 
@@ -102,7 +102,7 @@ export function Options() {
 
         <section id="newtab">
           <h2>New tab page</h2>
-          <Row label="Use Stella's new tab page" hint="Brave can't hand the new tab back while Stella is installed, so off shows a plain dark page with search only. If you install another new tab extension, the one installed last wins.">
+          <Row label="Use Stella's new tab page" hint={`${browserName} can't hand the new tab back while Stella is installed, so off shows a plain dark page with search only. If you install another new tab extension, the one installed last wins.`}>
             <Toggle checked={st.newTabPage} onChange={(v) => set({ newTabPage: v })} />
           </Row>
         </section>
@@ -288,9 +288,9 @@ function ProfilesSection({ profiles, activeId }: { profiles: { id: string; name:
     <section id="profiles">
       <h2>Profiles</h2>
       <p class="opt-lede">
-        Each Brave profile runs its own copy of Stella. Pick the Stella profile this Brave profile uses, so it lines up with Safari later. Rules, notes and saved groups belong to a profile.
+        Each {browserName} profile runs its own copy of Stella. Pick the Stella profile this {browserName} profile uses, so it lines up with {browserName === 'Safari' ? 'Brave' : 'Safari'}. Rules, notes and saved groups belong to a profile.
       </p>
-      <Row label="This Brave profile uses">
+      <Row label={`This ${browserName} profile uses`}>
         <select class="input" value={activeId} onChange={(e) => void send({ type: 'switchProfile', id: (e.target as HTMLSelectElement).value })}>
           {profiles.map((p) => <option value={p.id}>{p.name}</option>)}
         </select>
@@ -334,7 +334,7 @@ function SyncSection({ profileName, snapshotEvery, onSnapshotEvery }: { profileN
       <h2>Sync file and export</h2>
       <p class="opt-lede">Until iCloud sync ships, Stella saves everything to one JSON file you choose. Put it in iCloud Drive or Dropbox to carry it between machines.</p>
       <div class="opt-file">
-        {status?.state === 'unsupported' && <span class="muted">This browser can't keep a file open. Use Export instead.</span>}
+        {status?.state === 'unsupported' && <span class="muted">This browser can't keep a file open for Stella. Export here, then Import on the other browser.</span>}
         {status?.state === 'off' && <span class="muted">No file chosen.</span>}
         {status?.state === 'ok' && (
           <span>
@@ -352,7 +352,7 @@ function SyncSection({ profileName, snapshotEvery, onSnapshotEvery }: { profileN
           {(status?.state === 'ok' || status?.state === 'paused') && <button class="btn" onClick={() => void stopSync().then(() => syncStatus().then(setStatus))}>Stop</button>}
         </span>
       </div>
-      <p class="opt-hint">Brave may ask again after a restart. Stella shows an Allow button on the new tab page when it does.</p>
+      {status && status.state !== 'unsupported' && <p class="opt-hint">Brave may ask again after a restart. Stella shows an Allow button on the new tab page when it does.</p>}
       <Row label="Snapshot every">
         <NumberField value={snapshotEvery} min={1} max={240} suffix="min" onChange={onSnapshotEvery} />
       </Row>
@@ -421,7 +421,11 @@ function ShortcutsSection() {
         <h2>Shortcuts</h2>
         <button class="btn" onClick={() => void browser.tabs.create({ url: 'chrome://extensions/shortcuts' })}>Change shortcuts</button>
       </div>
-      <p class="opt-lede">Brave sets these in brave://extensions/shortcuts. Recent tabs can't use Ctrl+Tab: Chromium doesn't allow Tab in extension shortcuts.</p>
+      <p class="opt-lede">
+        {browserName === 'Safari'
+          ? "These are the keys Stella asks Safari for. If a Safari menu already uses one, the menu wins."
+          : "Brave sets these in brave://extensions/shortcuts. Recent tabs can't use Ctrl+Tab: Chromium doesn't allow Tab in extension shortcuts."}
+      </p>
       {cmds.map((c) => (
         <Row label={label[c.name] ?? c.description}>
           <span class="kbd">{prettyShortcut(c.shortcut)}</span>
