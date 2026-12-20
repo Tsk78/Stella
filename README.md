@@ -4,7 +4,7 @@ Stella groups your browser tabs automatically, based on how you actually work. I
 
 ## Status
 
-Phase 1, the Brave/Chromium extension, is built. Safari, iCloud sync, the iPhone app and the Mac app come later. The full scope, build order and decisions live in [PLAN.md](PLAN.md).
+Phase 1, the Brave/Chromium extension, is built. Phase 2, the Safari extension, builds and runs from a local Xcode wrapper app. iCloud sync, the iPhone app and the Mac app come later. The full scope, build order and decisions live in [PLAN.md](PLAN.md).
 
 ## Install in Brave (unsigned, local build)
 
@@ -14,6 +14,29 @@ npm run build
 ```
 
 Then open `brave://extensions`, turn on Developer mode, click **Load unpacked** and pick `.output/chrome-mv3`. For live reload while working on it, run `npm run dev` instead.
+
+## Install in Safari (unsigned, local build, macOS)
+
+Needs full Xcode. No Apple Developer account.
+
+```sh
+npm install
+npm run safari    # builds the extension, builds apple/Stella with ad-hoc signing, opens Stella.app
+```
+
+Then in Safari: **Settings → Advanced → Show features for web developers**, then **Settings → Developer → Allow unsigned extensions** (Safari turns this off every time it quits), then turn on Stella in **Settings → Extensions**.
+
+The Xcode project in `apple/` was made by `xcrun safari-web-extension-converter` and points at `.output/safari-mv3` by relative path, so rebuild the extension before every Xcode build. If a build adds a new top-level file, run the converter again with `--rebuild-project`.
+
+### How Safari differs
+
+Safari gives extensions no tab groups API and no `tabs.discard` (checked against Safari 27.3). So:
+
+- Groups live in Stella's own storage and show in the popup, new tab page and quick search, not in Safari's tab bar.
+- Parking closes a group's tabs and keeps their URLs. Waking or undo opens them again.
+- The tab budget parks whole idle groups. Ungrouped tabs are never closed.
+- Rule suggestions from moving a tab by hand don't fire, since there is no tab bar group to move it into.
+- No File System Access, so syncing with Brave is Export on one browser and Import on the other.
 
 ## What it does
 
@@ -42,9 +65,10 @@ Then open `brave://extensions`, turn on Developer mode, click **Load unpacked** 
 npm test          # rules engine and core logic (Vitest)
 npm run compile   # type check
 npm run smoke     # builds, loads the extension in Chromium against fake pages, saves screenshots
+npm run smoke:safari  # runs the Safari build's group and parking logic headless in Chromium
 ```
 
-The logic lives in `src/core` as plain TypeScript with no browser APIs, so it is tested directly. `src/entrypoints/background.ts` wires it to Chromium events.
+The logic lives in `src/core` as plain TypeScript with no browser APIs, so it is tested directly. `src/entrypoints/background.ts` wires it to browser events. Everything that differs between browsers goes through the tab strip adapter in `src/lib/strip/`: `chromium.ts` for native groups, `safari.ts` for groups Stella keeps itself. The build picks one, so neither bundle carries the other's code.
 
 ## License
 

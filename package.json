@@ -5,8 +5,9 @@
     "dev": "wxt",
     "build": "wxt build",
     "build:safari": "wxt build -b safari",
+    "safari": "wxt build -b safari && xcodebuild -project apple/Stella/Stella.xcodeproj -scheme Stella -configuration Debug -derivedDataPath apple/build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build -quiet && open apple/build/Build/Products/Debug/Stella.app",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p .",
+    "compile": "tsc --noEmit -p .",
     "smoke": "wxt build && node scripts/smoke.cjs .output/chrome-mv3",
     "smoke:safari": "wxt build -b safari && node scripts/smoke-safari.cjs .output/safari-mv3",
     "postinstall": "wxt prepare"
