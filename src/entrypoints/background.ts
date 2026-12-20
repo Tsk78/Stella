@@ -17,7 +17,7 @@ import {
   getGlobal, getProfileData, getSession, uid, updateGlobal, updateProfileData, updateSession,
   type Global, type LogEntry, type ProfileData, type Session, type UndoOp,
 } from '../lib/state';
-import { allGroups, allTabs, applyMoves, closeTabs, colorFor, discardTabs, focusTab, groupTabs, markOwn, runUndo, toLite } from '../lib/tabs';
+import { allGroups, allTabs, applyMoves, closeTabs, colorFor, focusTab, groupTabs, markOwn, runUndo, strip } from '../lib/tabs';
 
 const LOG_MAX = 100;
 const SNAPSHOT_KEEP = 12;
@@ -37,7 +37,7 @@ export default defineBackground(() => {
 
   async function snapshotWorld() {
     const [rawTabs, groups, g, p, s] = await Promise.all([allTabs(), allGroups(), getGlobal(), getProfileData(), getSession()]);
-    const tabs = rawTabs.map(toLite);
+    const tabs = await strip.toLite(rawTabs);
     return { rawTabs, tabs, groups, g, p, s };
   }
 
@@ -147,13 +147,11 @@ export default defineBackground(() => {
   // ---------- parking ----------
 
   async function parkGroup(groupId: number, opts: { auto: boolean; note?: string }) {
-    const group = await browser.tabGroups.get(groupId).catch(() => null);
+    const group = await strip.getGroup(groupId);
     if (!group) return;
     const title = group.title || 'Untitled group';
-    const tabs = (await browser.tabs.query({ groupId })).map(toLite);
-    await discardTabs(tabs);
-    const hasActive = tabs.some((t) => t.active);
-    if (!hasActive) await browser.tabGroups.update(groupId, { collapsed: true }).catch(() => undefined);
+    const tabs = await strip.toLite(await strip.tabsInGroup(groupId));
+    await strip.park(groupId, tabs);
     await updateProfileData((p) => {
       const m = (p.groupMeta[title] ??= {});
       m.parkedAt = Date.now();
@@ -170,23 +168,21 @@ export default defineBackground(() => {
       const m = p.groupMeta[title];
       if (m) delete m.parkedAt;
     });
-    const groups = await browser.tabGroups.query({ title });
-    for (const g of groups) await browser.tabGroups.update(g.id, { collapsed: false }).catch(() => undefined);
+    const groups = await strip.findGroups({ title });
+    for (const g of groups) await strip.updateGroup(g.id, { collapsed: false }).catch(() => undefined);
   }
 
   async function wakeGroup(groupId: number) {
-    const group = await browser.tabGroups.get(groupId).catch(() => null);
+    const group = await strip.getGroup(groupId);
     if (!group) return;
     const title = group.title || 'Untitled group';
-    await browser.tabGroups.update(groupId, { collapsed: false });
-    const tabs = await browser.tabs.query({ groupId });
-    for (const t of tabs) if (t.discarded && t.id != null) await browser.tabs.reload(t.id).catch(() => undefined);
+    const focus = await strip.wake(groupId);
     await updateProfileData((p) => {
       const m = (p.groupMeta[title] ??= {});
       delete m.parkedAt;
       m.lastOpened = Date.now();
     });
-    if (tabs[0]?.id != null) await focusTab(tabs[0].id);
+    if (focus != null) await focusTab(focus);
     await broadcastChanged();
   }
 
@@ -203,10 +199,10 @@ export default defineBackground(() => {
 
     // Daily tab budget.
     if (g.settings.tabBudget > 0) {
-      const fresh = (await allTabs()).map(toLite);
+      const fresh = await strip.toLite(await allTabs());
       const victims = budgetVictims(fresh, g.settings.tabBudget, busy);
       if (victims.length) {
-        const done = await discardTabs(victims);
+        const done = await strip.discard(victims);
         if (done.length) {
           const entry = await log(`Parked ${done.length} ${done.length === 1 ? 'tab' : 'tabs'} to stay under ${g.settings.tabBudget}`, [{ kind: 'reload', tabIds: done }], true);
           await toast(entry);
@@ -262,7 +258,7 @@ export default defineBackground(() => {
   }
 
   async function groupSet(ws: WorkingSet, auto: boolean) {
-    const tabs = (await allTabs()).map(toLite).filter((t) => ws.tabIds.includes(t.id));
+    const tabs = (await strip.toLite(await allTabs())).filter((t) => ws.tabIds.includes(t.id));
     const groups = await allGroups();
     const moves: Move[] = [];
     // Use the window most of the set lives in.
@@ -292,7 +288,7 @@ export default defineBackground(() => {
   }
 
   async function onManualMove(tabId: number, groupId: number) {
-    const title = groupId === NO_GROUP ? '' : ((await browser.tabGroups.get(groupId).catch(() => null))?.title ?? '');
+    const title = groupId === NO_GROUP ? '' : ((await strip.getGroup(groupId))?.title ?? '');
     await updateSession((s) => {
       s.manual[tabId] = { title, groupId };
     });
@@ -480,7 +476,7 @@ export default defineBackground(() => {
   async function openResult(e: SearchEntry) {
     if (e.kind === 'tab' && e.tabId != null) return focusTab(e.tabId);
     if (e.kind === 'parked' && e.groupTitle) {
-      const gr = (await browser.tabGroups.query({ title: e.groupTitle }))[0];
+      const gr = (await strip.findGroups({ title: e.groupTitle }))[0];
       if (gr) return wakeGroup(gr.id);
     }
     if (e.kind === 'archived' && e.archivedId) return restoreArchived(e.archivedId);
@@ -503,7 +499,7 @@ export default defineBackground(() => {
     if (ids.length) {
       await markOwn(ids);
       const gid = await groupTabs(ids, { windowId: win! });
-      await browser.tabGroups.update(gid, { title: found.title, color: found.color ?? colorFor(found.title) });
+      await strip.updateGroup(gid, { title: found.title, color: found.color ?? colorFor(found.title) });
       if (found.note) await updateProfileData((p) => void ((p.groupMeta[found!.title] ??= {}).note = found!.note));
     }
     await deleteArchived(id);
@@ -692,8 +688,9 @@ export default defineBackground(() => {
       }
       // Opening a parked group's tab wakes the group's bookkeeping.
       const tab = await browser.tabs.get(tabId).catch(() => null);
-      if (tab && tab.groupId != null && tab.groupId !== NO_GROUP) {
-        const gr = await browser.tabGroups.get(tab.groupId).catch(() => null);
+      const gid = tab ? await strip.groupIdOf(tab) : NO_GROUP;
+      if (gid !== NO_GROUP) {
+        const gr = await strip.getGroup(gid);
         if (gr?.title) {
           await updateProfileData((p) => {
             const m = (p.groupMeta[gr.title!] ??= {});
@@ -720,7 +717,7 @@ export default defineBackground(() => {
     }),
   );
 
-  browser.tabGroups.onUpdated.addListener((group) =>
+  strip.onGroupUpdated((group) =>
     void serial(async () => {
       // A group named after a manual move: record the name, and maybe suggest a rule.
       const s = await getSession();
@@ -763,8 +760,8 @@ export default defineBackground(() => {
       case 'wake':
         return wakeGroup(msg.groupId);
       case 'focusGroup': {
-        const [t] = await browser.tabs.query({ groupId: msg.groupId });
-        await browser.tabGroups.update(msg.groupId, { collapsed: false }).catch(() => undefined);
+        const [t] = await strip.tabsInGroup(msg.groupId);
+        await strip.updateGroup(msg.groupId, { collapsed: false }).catch(() => undefined);
         if (t?.id != null) await focusTab(t.id);
         return;
       }
