@@ -113,6 +113,8 @@ export const chromiumStrip: TabStrip = {
 
   discard: discardTabs,
 
+  async applyLayout() {},
+
   onGroupUpdated(cb) {
     browser.tabGroups.onUpdated.addListener((g) => cb(lite(g)));
   },

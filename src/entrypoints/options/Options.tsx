@@ -11,8 +11,11 @@ import { browserName, plural, prettyShortcut, timeAgo } from '../../ui/format';
 import { useOverview } from '../../ui/hooks';
 import { Mark } from '../../ui/icons';
 
+const SAFARI = browserName === 'Safari';
+
 const SECTIONS = [
   ['rules', 'Sorting rules'],
+  ...(SAFARI ? [['tabbar', 'Tab bar']] : []),
   ['parking', 'Parking and budget'],
   ['sets', 'Working sets'],
   ['newtab', 'New tab page'],
@@ -21,7 +24,7 @@ const SECTIONS = [
   ['saved', 'Saved groups'],
   ['shortcuts', 'Shortcuts'],
   ['log', 'Activity log'],
-] as const;
+] as [string, string][];
 
 export function Options() {
   const [data] = useOverview();
@@ -55,13 +58,30 @@ export function Options() {
         <h1 class="sr">Settings</h1>
         <RulesSection />
 
+        {SAFARI && (
+          <section id="tabbar">
+            <h2>Tab bar</h2>
+            <p class="opt-lede">Safari doesn't let extensions use its tab groups, so Stella shows its groups in these ways instead. The tab you're looking at never moves; it joins its group when you leave it.</p>
+            <Row label="Place each group's tabs" hint="Side by side keeps a group's tabs next to each other in their window. Own window moves each group into a window of its own.">
+              <select class="opt-select" value={st.safariLayout} onChange={(e) => set({ safariLayout: (e.target as HTMLSelectElement).value as Settings['safariLayout'] })}>
+                <option value="together">Side by side</option>
+                <option value="windows">In its own window</option>
+                <option value="off">Where they are</option>
+              </select>
+            </Row>
+            <Row label="Mark tab titles with their group" hint={'Titles read like "🟢 Thesis · Page title". The page\'s own title comes back when a tab leaves its group or you turn this off.'}>
+              <Toggle checked={st.safariTitleMarks} onChange={(v) => set({ safariTitleMarks: v })} />
+            </Row>
+          </section>
+        )}
+
         <section id="parking">
           <h2>Parking and budget</h2>
-          <p class="opt-lede">Parked tabs stay in the strip but stop using memory. They reload when you click them.</p>
+          <p class="opt-lede">{SAFARI ? 'Safari cannot put tabs to sleep, so parking closes them and keeps their addresses. Wake opens them again.' : 'Parked tabs stay in the strip but stop using memory. They reload when you click them.'}</p>
           <Row label="Auto-park a group after it's untouched for" hint="0 turns auto-parking off.">
             <NumberField value={st.autoParkHours} min={0} max={72} suffix="h" onChange={(v) => set({ autoParkHours: v })} />
           </Row>
-          <Row label="Daily tab budget" hint="Over budget, the least-used tab is parked. Pinned tabs, tabs playing audio and tabs with unsaved input are never parked. 0 turns it off.">
+          <Row label="Daily tab budget" hint={SAFARI ? 'Over budget, the least-used group is parked. Tabs outside groups are never closed. 0 turns it off.' : 'Over budget, the least-used tab is parked. Pinned tabs, tabs playing audio and tabs with unsaved input are never parked. 0 turns it off.'}>
             <NumberField value={st.tabBudget} min={0} max={500} suffix="tabs" onChange={(v) => set({ tabBudget: v })} />
           </Row>
           <Row label="Move tabs untouched for this long to Old" hint="Old groups park like any other.">

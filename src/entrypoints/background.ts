@@ -852,6 +852,7 @@ export default defineBackground(() => {
         return broadcastChanged();
       case 'setSettings':
         await updateGlobal((g) => void (g.settings = withDefaults({ ...g.settings, ...msg.settings })));
+        if ('safariLayout' in msg.settings || 'safariTitleMarks' in msg.settings) await strip.applyLayout();
         return broadcastChanged();
       case 'getLog':
         return (await getProfileData()).log;

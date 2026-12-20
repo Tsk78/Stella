@@ -18,6 +18,8 @@ export interface VGroup {
   members: { tabId: number; url: string }[];
   /** Tabs closed by parking, in order. */
   parked: StoredTab[];
+  /** The window this group owns when each group gets its own window. */
+  ownWindow?: number;
 }
 
 export interface VState {
@@ -85,4 +87,50 @@ function mode(xs: number[]): number {
   const c = new Map<number, number>();
   for (const x of xs) c.set(x, (c.get(x) ?? 0) + 1);
   return [...c.entries()].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+// ---------- showing groups in Safari's tab bar ----------
+
+const DOTS: Record<GroupColor, string> = {
+  blue: '🔵', green: '🟢', purple: '🟣', orange: '🟠', red: '🔴', yellow: '🟡', grey: '⚪', cyan: '🩵', pink: '🩷',
+};
+const SEP = ' · ';
+
+/** The prefix put in front of a grouped tab's title, e.g. "🟢 Thesis · ". */
+export function titleMark(color: GroupColor, groupTitle: string): string {
+  const name = groupTitle.trim().slice(0, 40) || 'Group';
+  return `${DOTS[color] ?? DOTS.grey} ${name.replaceAll(SEP, ' ')}${SEP}`;
+}
+
+const MARK_RE = new RegExp(`^(?:${Object.values(DOTS).join('|')}) [^\\n]{1,40}?${SEP}`, 'u');
+
+/** A tab title without Stella's mark, so rules, search and stored titles see the page's own. */
+export function stripMark(title: string): string {
+  return title.replace(MARK_RE, '');
+}
+
+/**
+ * Where a group's tabs should go to sit side by side, as a list of moves to run in order.
+ * The tab in view never moves: if it is in the group the others gather after it, otherwise
+ * they gather after the group's leftmost tab. Pinned tabs never move.
+ * Index semantics follow tabs.move: the index a tab ends up at.
+ */
+export function planTogether(windowTabs: { id: number; index: number; active: boolean; pinned: boolean }[], memberIds: Set<number>): { tabId: number; index: number }[] {
+  const order = [...windowTabs].sort((a, b) => a.index - b.index).map((t) => ({ ...t }));
+  const members = order.filter((t) => memberIds.has(t.id) && !t.pinned);
+  if (members.length < 2) return [];
+  const anchor = members.find((t) => t.active) ?? members[0];
+  const followers = members.filter((t) => t.id !== anchor.id && !t.active);
+  const moves: { tabId: number; index: number }[] = [];
+  let list = order.map((t) => t.id);
+  followers.forEach((f, k) => {
+    const want = list.indexOf(anchor.id) + 1 + k;
+    const from = list.indexOf(f.id);
+    const target = from < want ? want - 1 : want;
+    if (from === target) return;
+    list = list.filter((id) => id !== f.id);
+    list.splice(target, 0, f.id);
+    moves.push({ tabId: f.id, index: target });
+  });
+  return moves;
 }

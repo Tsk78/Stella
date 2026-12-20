@@ -70,6 +70,13 @@ export interface Settings {
   snapshotEveryMin: number;
   newTabPage: boolean;
   toasts: boolean;
+  /**
+   * Safari only, where groups can't show in the tab bar. 'together' keeps each group's tabs
+   * side by side, 'windows' gives each group its own window, 'off' leaves tabs where they are.
+   */
+  safariLayout: 'together' | 'windows' | 'off';
+  /** Safari only: prefix each grouped tab's title with a coloured dot and the group name. */
+  safariTitleMarks: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -87,6 +94,8 @@ export const DEFAULT_SETTINGS: Settings = {
   snapshotEveryMin: 15,
   newTabPage: true,
   toasts: true,
+  safariLayout: 'together',
+  safariTitleMarks: false,
 };
 
 export function withDefaults(partial: Partial<Settings> | undefined): Settings {

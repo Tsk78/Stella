@@ -53,6 +53,8 @@ export interface TabStrip {
   wake(groupId: number): Promise<number | undefined>;
   /** Unload single tabs, for the tab budget. Empty where the browser cannot. */
   discard(tabs: TabLite[]): Promise<number[]>;
+  /** Show groups in the browser's tab bar as the settings ask. No-op where groups are native. */
+  applyLayout(): Promise<void>;
   /** A group was renamed or recoloured. */
   onGroupUpdated(cb: (g: GroupLite) => void): void;
 }

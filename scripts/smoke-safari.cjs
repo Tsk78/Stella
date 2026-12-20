@@ -121,6 +121,45 @@ const check = (ok, label) => {
   gs = await groups();
   check(!gs.some((g) => g.title === 'GitHub'), 'closing the last tab ends the group');
 
+  // Tab bar layout: groups sit side by side by default.
+  const adjacent = async () => {
+    const all = await ext.evaluate(() => chrome.tabs.query({}));
+    const gsNow = await groups();
+    return gsNow.every((g) => {
+      const idx = g.tabs.filter((t) => t.id > 0).map((t) => all.find((x) => x.id === t.id)).filter(Boolean);
+      const sameWin = idx.every((t) => t.windowId === idx[0].windowId);
+      const pos = idx.map((t) => t.index).sort((a, b) => a - b);
+      return sameWin && pos.every((p, i) => i === 0 || p === pos[i - 1] + 1);
+    });
+  };
+  check(await adjacent(), 'each group sits side by side in the tab bar');
+
+  // Own window per group.
+  await call({ type: 'setSettings', settings: { safariLayout: 'windows' } });
+  await sleep(1500);
+  gs = await groups();
+  const wins = await ext.evaluate(() => chrome.tabs.query({}));
+  // The group gets a window holding only its tabs. The tab in view stays where it is, by design.
+  const wiki2 = gs.find((g) => g.title === 'Wikipedia');
+  const ids = new Set(wiki2.tabs.map((t) => t.id));
+  const byWin = new Map();
+  for (const t of wins) byWin.set(t.windowId, [...(byWin.get(t.windowId) || []), t]);
+  const own = [...byWin.values()].some((ts) => ts.every((t) => ids.has(t.id)));
+  check(own, 'own-window mode moves a group into a window of its own');
+  await call({ type: 'setSettings', settings: { safariLayout: 'together' } });
+
+  // Title marks.
+  await call({ type: 'setSettings', settings: { safariTitleMarks: true } });
+  await sleep(1200);
+  const marked = (await ext.evaluate(() => chrome.tabs.query({}))).filter((t) => /^\S+ Wikipedia · /u.test(t.title));
+  check(marked.length === 2, 'title marks show the group on its tabs');
+  gs = await groups();
+  check(gs.find((g) => g.title === 'Wikipedia').tabs.every((t) => !t.title.includes(' · ')), 'Stella reads the page title without the mark');
+  await call({ type: 'setSettings', settings: { safariTitleMarks: false } });
+  await sleep(1200);
+  const still = (await ext.evaluate(() => chrome.tabs.query({}))).filter((t) => t.title.includes('Wikipedia · '));
+  check(still.length === 0, 'turning marks off restores the page titles');
+
   const log = await call({ type: 'getLog' });
   console.log('log', log.map((e) => e.label + (e.undone ? ' (undone)' : '')));
   await ctx.close();

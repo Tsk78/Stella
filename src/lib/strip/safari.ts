@@ -11,7 +11,9 @@
 import { browser } from 'wxt/browser';
 import type { GroupLite, TabLite } from '../../core/types';
 import { NO_GROUP } from '../../core/types';
-import { addMembers, reconcile, removeMembers, type VGroup, type VState } from '../../core/virtualGroups';
+import { addMembers, reconcile, removeMembers, stripMark, type VGroup, type VState } from '../../core/virtualGroups';
+import { getGlobal } from '../state';
+import { arrangeInWindow, arrangeTogether, markFor, setMark } from './safariLayout';
 import { isInternal } from '../../core/url';
 import { hasUnsavedInput } from '../unsaved';
 import type { GroupPatch, Tab, TabStrip } from './types';
@@ -68,6 +70,34 @@ function canClose(t: TabLite): boolean {
   return !(t.active || t.pinned || t.audible || isInternal(t.url));
 }
 
+// ---------- tab bar layout and title marks (see safariLayout.ts) ----------
+
+/** Lay out one group in the tab bar as the settings ask, and refresh its tabs' marks. */
+async function layout(groupId: number): Promise<void> {
+  const { settings } = await getGlobal();
+  const g = (await load()).groups.find((x) => x.id === groupId);
+  if (!g || !g.members.length) return;
+  if (settings.safariLayout === 'together') await arrangeTogether(g);
+  if (settings.safariLayout === 'windows') {
+    const win = await arrangeInWindow(g);
+    if (win != null && (win !== g.windowId || win !== g.ownWindow)) {
+      await withState((st) => ({ state: { ...st, groups: st.groups.map((x) => (x.id === groupId ? { ...x, windowId: win, ownWindow: win } : x)) }, result: undefined }));
+    }
+  }
+  const prefix = markFor(g, settings);
+  for (const m of g.members) await setMark(m.tabId, prefix);
+}
+
+/** Take marks off tabs that left their group. */
+async function unmark(tabIds: number[]): Promise<void> {
+  const { settings } = await getGlobal();
+  if (!settings.safariTitleMarks) return;
+  for (const id of tabIds) await setMark(id, '');
+}
+
+/** The tab each window showed last, so a tab left out of a layout joins once you leave it. */
+const lastActive = new Map<number, number>();
+
 export const safariStrip: TabStrip = {
   caps: { nativeGroups: false, discard: false },
 
@@ -90,7 +120,26 @@ export const safariStrip: TabStrip = {
       });
     });
     browser.tabs.onCreated.addListener((t) => void (t.id != null && touch([t.id])));
-    browser.tabs.onActivated.addListener(({ tabId }) => void touch([tabId]));
+    browser.tabs.onActivated.addListener(({ tabId, windowId }) => {
+      void touch([tabId]);
+      const left = lastActive.get(windowId);
+      lastActive.set(windowId, tabId);
+      if (left == null || left === tabId) return;
+      void (async () => {
+        const g = (await load()).groups.find((x) => x.members.some((m) => m.tabId === left));
+        if (g) await layout(g.id);
+      })();
+    });
+    // A page load drops the title mark: put it back.
+    browser.tabs.onUpdated.addListener((tabId, info) => {
+      if (info.status !== 'complete') return;
+      void (async () => {
+        const { settings } = await getGlobal();
+        if (!settings.safariTitleMarks) return;
+        const g = (await load()).groups.find((x) => x.members.some((m) => m.tabId === tabId));
+        if (g) await setMark(tabId, markFor(g, settings));
+      })();
+    });
   },
 
   async reconcile() {
@@ -108,7 +157,7 @@ export const safariStrip: TabStrip = {
       windowId: t.windowId,
       index: t.index,
       url: t.url ?? '',
-      title: t.title ?? '',
+      title: stripMark(t.title ?? ''),
       pinned: t.pinned,
       active: t.active,
       discarded: false,
@@ -145,18 +194,25 @@ export const safariStrip: TabStrip = {
       return { state: { ...st, groups: st.groups.map((x) => (x.id === id ? ng : x)) }, result: ng };
     });
     for (const cb of groupListeners) cb(lite(updated));
+    if (patch.title != null || patch.color != null) {
+      const { settings } = await getGlobal();
+      if (settings.safariTitleMarks) for (const m of updated.members) await setMark(m.tabId, markFor(updated, settings));
+    }
   },
 
   async group(tabIds, target) {
     const tabs = await Promise.all(tabIds.map((id) => browser.tabs.get(id)));
-    return withState((st) => {
+    const groupId = await withState((st) => {
       const { state, groupId } = addMembers(st, tabs.map((t) => ({ id: t.id!, url: t.url ?? '', windowId: t.windowId })), target);
       return { state, result: groupId };
     });
+    await layout(groupId);
+    return groupId;
   },
 
   async ungroup(tabIds) {
     await withState((st) => ({ state: removeMembers(st, new Set(tabIds)), result: undefined }));
+    await unmark(tabIds);
   },
 
   async tabsInGroup(groupId) {
@@ -217,11 +273,22 @@ export const safariStrip: TabStrip = {
       );
       return { state: { ...st, groups }, result: undefined };
     });
+    await layout(groupId);
     return opened[0]?.id ?? g.members[0]?.tabId;
   },
 
   async discard() {
     return [];
+  },
+
+  async applyLayout() {
+    const st = await load();
+    for (const g of st.groups) await layout(g.id);
+    const { settings } = await getGlobal();
+    if (!settings.safariTitleMarks) {
+      // Turned off: clear marks on every open tab, grouped or not.
+      for (const t of await browser.tabs.query({})) if (t.id != null && t.title && stripMark(t.title) !== t.title) await setMark(t.id, '');
+    }
   },
 
   onGroupUpdated(cb) {

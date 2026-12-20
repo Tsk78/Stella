@@ -62,3 +62,60 @@ describe('virtual groups', () => {
     expect(next.groups.map((g) => g.title)).toEqual(['A']);
   });
 });
+
+import { planTogether, stripMark, titleMark } from '../src/core/virtualGroups';
+
+/** Apply planned moves the way tabs.move does and return the final order. */
+function run(order: number[], moves: { tabId: number; index: number }[]): number[] {
+  let list = [...order];
+  for (const m of moves) {
+    list = list.filter((id) => id !== m.tabId);
+    list.splice(m.index, 0, m.tabId);
+  }
+  return list;
+}
+const win = (ids: number[], active?: number, pinned: number[] = []) => ids.map((id, index) => ({ id, index, active: id === active, pinned: pinned.includes(id) }));
+
+describe('tab bar layout', () => {
+  it('gathers a group after its leftmost tab', () => {
+    const order = [1, 2, 3, 4, 5];
+    const moves = planTogether(win(order), new Set([2, 5, 4]));
+    expect(run(order, moves)).toEqual([1, 2, 4, 5, 3]);
+  });
+
+  it('gathers around the tab in view without moving it', () => {
+    const order = [1, 2, 3, 4, 5];
+    const moves = planTogether(win(order, 4), new Set([1, 4, 5]));
+    expect(moves.some((m) => m.tabId === 4)).toBe(false);
+    expect(run(order, moves)).toEqual([2, 3, 4, 1, 5]);
+  });
+
+  it('does nothing when the group already sits together', () => {
+    expect(planTogether(win([1, 2, 3, 4]), new Set([2, 3]))).toEqual([]);
+  });
+
+  it('never moves pinned tabs', () => {
+    const order = [1, 2, 3, 4];
+    const moves = planTogether(win(order, undefined, [1]), new Set([1, 3, 4]));
+    expect(moves.some((m) => m.tabId === 1)).toBe(false);
+    expect(run(order, moves)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('title marks', () => {
+  it('round-trips a title', () => {
+    const marked = titleMark('green', 'Thesis') + 'Attention is all you need';
+    expect(marked).toBe('🟢 Thesis · Attention is all you need');
+    expect(stripMark(marked)).toBe('Attention is all you need');
+  });
+
+  it('keeps a page title that contains the separator', () => {
+    const marked = titleMark('blue', 'Docs') + 'A · B · C';
+    expect(stripMark(marked)).toBe('A · B · C');
+  });
+
+  it('leaves unmarked titles alone', () => {
+    expect(stripMark('🟢 not a mark')).toBe('🟢 not a mark');
+    expect(stripMark('Plain title')).toBe('Plain title');
+  });
+});
