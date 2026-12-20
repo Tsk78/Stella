@@ -111,6 +111,10 @@ export const chromiumStrip: TabStrip = {
     return tabs[0]?.id;
   },
 
+  async takeStored() {
+    return undefined;
+  },
+
   discard: discardTabs,
 
   async applyLayout() {},

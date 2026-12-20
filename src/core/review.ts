@@ -5,6 +5,7 @@ import { isInternal, normalizeForDedupe } from './url';
 
 export interface ParkedInfo {
   title: string;
+  groupId?: number;
   tabCount: number;
   lastOpened: number;
   note?: string;

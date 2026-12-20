@@ -19,6 +19,9 @@
   --accent: #2c4bd1;
   --accent-ink: #1e3699;
   --accent-hover: #2440b8;
+  /* Filled buttons and switches. Its own token so dark mode can fill with a deep blue
+     while links and focus rings stay light enough to read. */
+  --accent-fill: #2c4bd1;
   --on-accent: #fff;
   --danger: #b3412f;
   --tint: #f2f4fd;
@@ -45,10 +48,10 @@
     --ink: #e8e8e4; --ink-2: #cfcfca; --muted: #9d9c96; --faint: #7b7a75;
     --line: #2e2e2b; --line-2: #262624; --field: #1f1f1d; --field-line: #3a3a37; --hover: #2a2a27;
     --paper: #181817; --raised: #1f1f1d; --bg: #121211;
-    --accent: #7d93ff; --accent-ink: #a9b8ff; --accent-hover: #6f86f5; --on-accent: #0d1330;
+    --accent: #9aa9ec; --accent-ink: #bcc6f3; --accent-fill: #3a4b97; --accent-hover: #4455a6; --on-accent: #fff;
     --danger: #e57b68; --tint: #1d2340; --tint-line: #2c3563;
-    --mark: rgba(125, 147, 255, 0.3); --mark-ink: #fff;
-    --tile: #2e2e2b; --tile-ink: #bdbcb6; --switch-off: #45453f;
+    --mark: rgba(140, 158, 236, 0.28); --mark-ink: #fff;
+    --tile: #2e2e2b; --tile-ink: #bdbcb6; --menu: #252523; --menu-line: #363633; --switch-off: #45453f;
     --scrim: rgba(0, 0, 0, 0.45); --shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
     --toast: #2a2a27; --toast-ink: #f2f2ee; --toast-link: #a9b8ff;
 
@@ -61,10 +64,10 @@
   --ink: #e8e8e4; --ink-2: #cfcfca; --muted: #9d9c96; --faint: #7b7a75;
   --line: #2e2e2b; --line-2: #262624; --field: #1f1f1d; --field-line: #3a3a37; --hover: #2a2a27;
   --paper: #181817; --raised: #1f1f1d; --bg: #121211;
-  --accent: #7d93ff; --accent-ink: #a9b8ff; --accent-hover: #6f86f5; --on-accent: #0d1330;
+  --accent: #9aa9ec; --accent-ink: #bcc6f3; --accent-fill: #3a4b97; --accent-hover: #4455a6; --on-accent: #fff;
   --danger: #e57b68; --tint: #1d2340; --tint-line: #2c3563;
-  --mark: rgba(125, 147, 255, 0.3); --mark-ink: #fff;
-  --tile: #2e2e2b; --tile-ink: #bdbcb6; --switch-off: #45453f;
+  --mark: rgba(140, 158, 236, 0.28); --mark-ink: #fff;
+  --tile: #2e2e2b; --tile-ink: #bdbcb6; --menu: #252523; --menu-line: #363633; --switch-off: #45453f;
   --scrim: rgba(0, 0, 0, 0.45); --shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
   --toast: #2a2a27; --toast-ink: #f2f2ee; --toast-link: #a9b8ff;
   --g-grey: #8f8e88; --g-blue: #8fa3d9; --g-red: #d4918a; --g-yellow: #cdb377; --g-green: #8fb89a;

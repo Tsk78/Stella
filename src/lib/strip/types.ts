@@ -51,6 +51,11 @@ export interface TabStrip {
   park(groupId: number, tabs: TabLite[]): Promise<number[]>;
   /** Load a parked group again. Returns a tab to focus. */
   wake(groupId: number): Promise<number | undefined>;
+  /**
+   * Take one stored tab out of a parked group: open it into the group (returns its id), or
+   * drop it. Where parking keeps tabs open there are no stored tabs, so this does nothing.
+   */
+  takeStored(groupId: number, index: number, open: boolean): Promise<number | undefined>;
   /** Unload single tabs, for the tab budget. Empty where the browser cannot. */
   discard(tabs: TabLite[]): Promise<number[]>;
   /** Site icons for tabs the browser gives none for (Safari). Keyed by tab URL. */

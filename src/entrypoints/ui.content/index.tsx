@@ -9,6 +9,7 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import type { PageMsg } from '../../lib/messages';
 import searchCss from '../../ui/search.css?inline';
 import tokensCss from '../../ui/tokens.css?inline';
+import menuCss from '../../ui/menu.css?inline';
 import { applyTheme } from '../../ui/theme';
 import pageCss from './page.css?inline';
 import { PageUi, bus } from './PageUi';
@@ -31,7 +32,7 @@ export default defineContentScript({
     applyTheme(host);
     const root = host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
-    style.textContent = tokensCss + searchCss + pageCss;
+    style.textContent = tokensCss + menuCss + searchCss + pageCss;
     root.append(style);
     const mount = document.createElement('div');
     root.append(mount);

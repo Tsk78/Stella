@@ -7,6 +7,20 @@ cd "$(dirname "$0")/.."
 npx wxt build -b safari
 xcodebuild -project apple/Stella/Stella.xcodeproj -scheme Stella -configuration Debug \
   -derivedDataPath apple/build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build -quiet
+# The Xcode project lists each top-level file of .output/safari-mv3 by name (folders are
+# copied whole). A new top-level file, such as a new page, must be added to
+# apple/Stella/Stella.xcodeproj/project.xcproj or the app ships without it.
+RES="apple/build/Build/Products/Debug/Stella.app/Contents/PlugIns/Stella Extension.appex/Contents/Resources"
+MISSING=""
+for f in .output/safari-mv3/*; do
+  name=$(basename "$f")
+  [ -e "$RES/$name" ] || MISSING="$MISSING $name"
+done
+if [ -n "$MISSING" ]; then
+  echo "error: the Xcode project does not include:$MISSING" >&2
+  echo "Add each one to the extension's Resources group in apple/Stella/Stella.xcodeproj/project.xcproj." >&2
+  exit 1
+fi
 APP="$HOME/Applications/Stella.app"
 mkdir -p "$HOME/Applications"
 pkill -x Stella 2>/dev/null || true

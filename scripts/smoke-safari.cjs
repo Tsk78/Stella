@@ -155,9 +155,42 @@ const check = (ok, label) => {
   check(marked.length === 2, 'title marks show the group on its tabs');
   gs = await groups();
   check(gs.find((g) => g.title === 'Wikipedia').tabs.every((t) => !t.title.includes(' · ')), 'Stella reads the page title without the mark');
+  // Renaming from Stella's menus updates the marks, and Sort now leaves the renamed group alone.
+  const wikiId = gs.find((g) => g.title === 'Wikipedia').id;
+  await call({ type: 'editGroup', groupId: wikiId, title: 'Portugal trip' });
+  await sleep(1000);
+  const renamed = (await ext.evaluate(() => chrome.tabs.query({}))).filter((t) => /^\S+ Portugal trip · /u.test(t.title));
+  check(renamed.length === 2, 'renaming a group updates its title marks');
+  const after = await call({ type: 'sortPreview' });
+  const trip = (await groups()).find((g) => g.title === 'Portugal trip');
+  check(trip && !after.moves.some((m) => trip.tabs.some((t) => t.id === m.tabId)), 'Sort now leaves a renamed group alone');
+
+  // Moving tabs by hand, the way the right-click menu and drag and drop do it.
+  const lecture = (await ext.evaluate(() => chrome.tabs.query({}))).find((t) => (t.url || '').includes('youtube'));
+  await call({ type: 'moveTabs', tabIds: [lecture.id], to: { groupId: trip.id } });
+  await sleep(600);
+  check((await groups()).find((g) => g.id === trip.id).tabs.some((t) => t.id === lecture.id), 'moving a tab puts it in the group');
+  if (process.env.DEBUG) console.log(JSON.stringify((await ext.evaluate(() => chrome.tabs.query({}))).map((t) => [t.id, t.windowId, t.index, t.active, t.title.slice(0, 20)])), JSON.stringify((await groups()).map((g) => [g.title, g.windowId, g.tabs.map((t) => t.id)])));
+  {
+    // The moved tab sits next to the group's tabs in the group's window.
+    const all = await ext.evaluate(() => chrome.tabs.query({}));
+    const g = (await groups()).find((x) => x.id === trip.id);
+    const me = all.find((t) => t.id === lecture.id);
+    const near = all.filter((t) => t.windowId === g.windowId && g.tabs.some((m) => m.id === t.id && m.id !== me.id));
+    check(me.windowId === g.windowId && near.some((t) => Math.abs(t.index - me.index) === 1), 'a moved tab joins its group in the tab bar');
+  }
+  await call({ type: 'moveTabs', tabIds: [lecture.id], to: { newGroup: 'Lectures' } });
+  await sleep(600);
+  const lectures = (await groups()).find((g) => g.title === 'Lectures');
+  check(lectures && lectures.tabs.length === 1 && lectures.tabs[0].id === lecture.id, 'a new group can start from one tab');
+  const last = (await call({ type: 'overview' })).lastLog;
+  await call({ type: 'undo', id: last.id });
+  await sleep(600);
+  check((await groups()).find((g) => g.id === trip.id).tabs.some((t) => t.id === lecture.id), 'undo puts a moved tab back');
+
   await call({ type: 'setSettings', settings: { safariTitleMarks: false } });
   await sleep(1200);
-  const still = (await ext.evaluate(() => chrome.tabs.query({}))).filter((t) => t.title.includes('Wikipedia · '));
+  const still = (await ext.evaluate(() => chrome.tabs.query({}))).filter((t) => / · /u.test(t.title) && /^\S+ (Wikipedia|Portugal trip|Lectures) · /u.test(t.title));
   check(still.length === 0, 'turning marks off restores the page titles');
 
   const log = await call({ type: 'getLog' });

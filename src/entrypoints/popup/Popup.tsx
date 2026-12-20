@@ -5,7 +5,12 @@ import { Search, SEARCH_SHORTCUT } from '../../ui/Search';
 import { DOT, isMac, plural, timeAgo } from '../../ui/format';
 import { useOverview } from '../../ui/hooks';
 import { Chevron, Favicon, Mark, Sliders } from '../../ui/icons';
+import { Menu, useMenu, type MenuAt, type MenuEntry } from '../../ui/Menu';
+import { groupMenu, openPage } from '../../ui/tabActions';
+import { GroupDetail, More } from './GroupDetail';
 import { SortView } from './SortView';
+
+type OpenMenu = (e: MouseEvent, label: string, items: MenuEntry[]) => void;
 
 const params = new URLSearchParams(location.search);
 const inWindow = params.get('window') === '1';
@@ -16,6 +21,8 @@ export function Popup() {
   const [view, setView] = useState<'main' | 'sort'>(params.get('view') === 'sort' ? 'sort' : 'main');
   const [query, setQuery] = useState('');
   const [focusSearch, setFocusSearch] = useState(params.get('view') === 'search');
+  const [openGroup, setOpenGroup] = useState<number | null>(null);
+  const [menu, openMenu, closeMenu] = useMenu();
 
   // The Sort now and quick search hotkeys open the popup on a given view.
   useEffect(() => {
@@ -30,6 +37,9 @@ export function Popup() {
     return <SortView onBack={() => (params.get('view') === 'sort' && inWindow ? window.close() : setView('main'))} onApplied={() => { reload(); setView('main'); }} />;
   }
 
+  const detail = openGroup != null ? data?.groups.find((g) => g.id === openGroup) : undefined;
+  if (detail && data) return <GroupDetail g={detail} data={data} onBack={() => setOpenGroup(null)} />;
+
   return (
     <div class="pop">
       <Header data={data} />
@@ -40,11 +50,12 @@ export function Popup() {
         <>
           <Budget data={data} onSort={() => setView('sort')} />
           <div class="pop-body">
-            {data ? <Body data={data} /> : <p class="muted pop-pad">Loading…</p>}
+            {data ? <Body data={data} onOpen={setOpenGroup} openMenu={openMenu} /> : <p class="muted pop-pad">Loading…</p>}
           </div>
           <Footer data={data} />
         </>
       )}
+      {menu && <Menu at={menu as MenuAt} onClose={closeMenu} />}
     </div>
   );
 }
@@ -105,7 +116,7 @@ function Budget({ data, onSort }: { data: Overview | null; onSort: () => void })
   );
 }
 
-function Body({ data }: { data: Overview }) {
+function Body({ data, onOpen, openMenu }: { data: Overview; onOpen: (id: number) => void; openMenu: OpenMenu }) {
   const setNames = new Set(data.workingSets.map((w) => w.name));
   const active = data.groups.filter((g) => !g.parked && !setNames.has(g.title));
   const parked = data.groups.filter((g) => g.parked);
@@ -129,19 +140,24 @@ function Body({ data }: { data: Overview }) {
         </section>
       )}
       <section>
-        <div class="lbl pop-sec">Groups</div>
+        <div class="lbl pop-sec pop-sec-row">
+          <span>Groups</span>
+          <button class="link pop-manage" onClick={() => void openPage('groups').then(() => window.close())}>All groups</button>
+        </div>
         {active.length === 0 && <p class="muted pop-empty">No groups yet. Sort now will make some from your open tabs.</p>}
-        {active.map((g) => <GroupRow g={g} data={data} />)}
+        {active.map((g) => <GroupRow g={g} data={data} onOpen={onOpen} openMenu={openMenu} />)}
       </section>
       {parked.length > 0 && (
         <section>
           <div class="lbl pop-sec">Parked</div>
           {parked.map((g) => (
-            <div class="pop-row pop-parked">
-              <span class="dot" style={{ background: '#C9C8C3' }} />
-              <span class="truncate" style={{ flex: 1 }}>
-                {g.title} <span class="pop-small">· {plural(g.tabCount, 'tab')}</span>
-              </span>
+            <div class="pop-row pop-group pop-parked" onContextMenu={(e) => openMenu(e, g.title, groupMenu(g, { onPark: () => undefined, after: () => window.close() }))}>
+              <button class="pop-row-main" onClick={() => onOpen(g.id)} aria-label={`${g.title}, parked, ${plural(g.tabCount, 'tab')}. Show tabs`}>
+                <span class="dot pop-dot-parked" style={{ borderColor: DOT[g.color] }} />
+                <span class="truncate" style={{ flex: 1, textAlign: 'left' }}>
+                  {g.title} <span class="pop-small">· {plural(g.tabCount, 'tab')}</span>
+                </span>
+              </button>
               <button class="btn btn-sm" onClick={() => void send({ type: 'wake', groupId: g.id })}>Wake</button>
             </div>
           ))}
@@ -151,7 +167,7 @@ function Body({ data }: { data: Overview }) {
   );
 }
 
-function GroupRow({ g, data }: { g: GroupView; data: Overview }) {
+function GroupRow({ g, data, onOpen, openMenu }: { g: GroupView; data: Overview; onOpen: (id: number) => void; openMenu: OpenMenu }) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState(g.note ?? '');
   const park = () => {
@@ -161,14 +177,24 @@ function GroupRow({ g, data }: { g: GroupView; data: Overview }) {
   };
   return (
     <>
-      <div class="pop-row pop-group">
-        <button class="pop-row-main" onClick={() => void send({ type: 'focusGroup', groupId: g.id }).then(() => window.close())}>
+      <div class="pop-row pop-group" onContextMenu={(e) => openMenu(e, g.title, groupMenu(g, { onPark: park, after: () => window.close() }))}>
+        <button class="pop-row-main" onClick={() => onOpen(g.id)} aria-label={`${g.title}, ${plural(g.tabCount, 'tab')}. Show tabs`}>
           <span class="dot" style={{ background: DOT[g.color] }} />
           <span class="truncate" style={{ flex: 1, textAlign: 'left' }}>{g.title}</span>
         </button>
         <span class="pop-slot">
           <span class="muted pop-count">{g.tabCount}</span>
-          <button class="btn btn-sm pop-park" onClick={park} aria-label={`Park ${g.title}`}>Park</button>
+          <span class="pop-acts">
+          <button class="btn btn-sm" onClick={park} aria-label={`Park ${g.title}`}>Park</button>
+          <button
+            class="btn-ghost pop-more"
+            aria-label={`More for ${g.title}`}
+            aria-haspopup="menu"
+            onClick={(e) => openMenu(e, g.title, groupMenu(g, { onPark: park, after: () => window.close() }))}
+          >
+            <More size={14} />
+          </button>
+          </span>
         </span>
       </div>
       {asking && (

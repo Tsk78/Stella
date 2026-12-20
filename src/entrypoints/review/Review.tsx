@@ -3,6 +3,8 @@ import type { ReviewData } from '../../core/review';
 import { send } from '../../lib/messages';
 import { plural, timeAgo } from '../../ui/format';
 import { Mark } from '../../ui/icons';
+import { Menu, useMenu } from '../../ui/Menu';
+import { renameItem } from '../../ui/tabActions';
 
 type GroupDecision = 'keep' | 'archive' | 'delete';
 type DupDecision = 'one' | 'all';
@@ -31,7 +33,9 @@ export function Review() {
   const [dups, setDups] = useState<Record<string, DupDecision>>({});
   const [done, setDone] = useState<string | null>(null);
 
-  useEffect(() => void send({ type: 'reviewData' }).then(setData), []);
+  const [rev, setRev] = useState(0);
+  const [menu, openMenu, closeMenu] = useMenu();
+  useEffect(() => void send({ type: 'reviewData' }).then(setData), [rev]);
 
   const decided = Object.keys(groups).length + Object.keys(dups).length;
   const total = data ? data.stale.length + data.duplicates.length : 0;
@@ -79,8 +83,8 @@ export function Review() {
             </thead>
             <tbody>
               {data.stale.map((g) => (
-                <tr>
-                  <td class="rv-title">{g.title}</td>
+                <tr onContextMenu={(e) => g.groupId != null && openMenu(e, g.title, [renameItem(g.groupId, g.title, () => setRev((r) => r + 1))])}>
+                  <td class="rv-title" title="Right-click to rename">{g.title}</td>
                   <td class="n">{g.tabCount}</td>
                   <td class="muted">{timeAgo(g.lastOpened)}</td>
                   <td class="muted rv-note">{g.note ?? ''}</td>
@@ -125,6 +129,7 @@ export function Review() {
       </footer>
       </>
       )}
+      {menu && <Menu at={menu} onClose={closeMenu} />}
     </main>
   );
 }

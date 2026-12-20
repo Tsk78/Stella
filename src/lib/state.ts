@@ -77,6 +77,8 @@ export interface Session {
   pendingSort: number[];
   pending: Pending | null;
   dirty: boolean;
+  /** groupId -> last title seen, to tell a rename from a group being named for the first time. */
+  groupTitles?: Record<number, string>;
 }
 
 const DEFAULT_PROFILE: Profile = { id: 'default', name: 'Personal' };
