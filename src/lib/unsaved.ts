@@ -4,8 +4,10 @@ import { browser } from 'wxt/browser';
 /**
  * True for tabs where the user typed into a field. A page we cannot script (a browser page,
  * the Web Store) counts as "no unsaved input" since it cannot hold any we could lose.
+ * Pass ifUnknown = true where losing input is permanent (Safari closes parked tabs): a page
+ * Stella has no access to then counts as unsaved and stays open.
  */
-export async function hasUnsavedInput(tabId: number): Promise<boolean> {
+export async function hasUnsavedInput(tabId: number, ifUnknown = false): Promise<boolean> {
   try {
     const res = await Promise.race([
       browser.scripting.executeScript({
@@ -22,8 +24,9 @@ export async function hasUnsavedInput(tabId: number): Promise<boolean> {
       }),
       new Promise<null>((r) => setTimeout(() => r(null), 800)),
     ]);
-    return !!(res && res[0]?.result);
+    if (!res) return ifUnknown;
+    return !!res[0]?.result;
   } catch {
-    return false;
+    return ifUnknown;
   }
 }

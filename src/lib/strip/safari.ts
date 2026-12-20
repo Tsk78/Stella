@@ -180,7 +180,7 @@ export const safariStrip: TabStrip = {
 
   async park(groupId, tabs) {
     const closing: TabLite[] = [];
-    for (const t of tabs) if (canClose(t) && !(await hasUnsavedInput(t.id))) closing.push(t);
+    for (const t of tabs) if (canClose(t) && !(await hasUnsavedInput(t.id, true))) closing.push(t);
     const ids = new Set(closing.map((t) => t.id));
     // Record the URLs before closing, so the onRemoved listener cannot drop the group first.
     await withState((st) => ({
