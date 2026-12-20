@@ -9,10 +9,11 @@ describe('detectSets', () => {
   const opts = { switches: 3, windowMin: 10 };
 
   it('finds a doc and its sources after 3 switches in 10 minutes', () => {
-    const sets = detectSets(acts([1, 2, 1, 3]), NOW, opts);
+    const sets = detectSets(acts([1, 2, 1, 3, 1]), NOW, opts);
     expect(sets).toHaveLength(1);
     expect(sets[0].tabIds.sort()).toEqual([1, 2, 3]);
-    expect(sets[0].switches).toBe(3);
+    expect(sets[0].switches).toBe(4);
+    expect(detectSets(acts([1, 2, 1, 2]), NOW, opts)[0].tabIds.sort()).toEqual([1, 2]);
   });
 
   it('needs the threshold', () => {
@@ -25,9 +26,16 @@ describe('detectSets', () => {
 
   it('keeps separate tasks separate', () => {
     const sets = detectSets([...acts([1, 2, 1, 2]), ...acts([5, 6, 5, 6], NOW - 4 * min)], NOW, opts);
-    // The jump from 2 to 5 links them, so check both tasks show up somewhere sensible.
-    expect(sets.length).toBeGreaterThanOrEqual(1);
-    expect(sets.flatMap((s) => s.tabIds).sort()).toEqual([1, 2, 5, 6]);
+    expect(sets.map((s) => s.tabIds.sort())).toEqual([[1, 2], [5, 6]]);
+  });
+
+  it('does not mistake opening a row of tabs for a task', () => {
+    expect(detectSets(acts([1, 2, 3, 4, 5, 6, 7, 8]), NOW, opts)).toHaveLength(0);
+  });
+
+  it('leaves out a tab visited once in passing', () => {
+    const sets = detectSets(acts([1, 2, 1, 2, 9, 1]), NOW, opts);
+    expect(sets[0].tabIds.sort()).toEqual([1, 2]);
   });
 
   it('does not count re-activating the same tab', () => {

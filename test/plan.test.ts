@@ -79,6 +79,22 @@ describe('planSort', () => {
     expect(plan.moves).toHaveLength(3);
   });
 
+  it('names a rabbit hole after the page it started from, and waits for a second link', () => {
+    const root = tab('https://arxiv.org/abs/1706.03762', { title: 'Attention is all you need - arXiv' });
+    const k1 = tab('https://jalammar.github.io/x', { openerTabId: root.id });
+    expect(planSort([root, k1], [], ctx([root, k1])).moves).toHaveLength(0);
+    const k2 = tab('https://example.com/y', { openerTabId: root.id });
+    const plan = planSort([root, k1, k2], [], ctx([root, k1, k2]));
+    expect(new Set(plan.moves.map((m) => m.toTitle))).toEqual(new Set(['Attention is all you need']));
+  });
+
+  it('a new link joins its opener\'s existing group straight away', () => {
+    const g = group(5, 'Research');
+    const root = tab('https://arxiv.org/abs/1', { groupId: 5 });
+    const k1 = tab('https://example.com/y', { openerTabId: root.id });
+    expect(planSort([root, k1], [g], ctx([root, k1], [g])).moves).toMatchObject([{ tabId: k1.id, toGroupId: 5 }]);
+  });
+
   it('auto mode moves only candidates, plus peers that form a new group with them', () => {
     const a = tab('https://en.wikipedia.org/wiki/A');
     const b = tab('https://en.wikipedia.org/wiki/B');

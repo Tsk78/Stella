@@ -10,7 +10,7 @@
  */
 import type { Rule, RuleMatch, Settings, TabLite, WorkingSet } from './types';
 import { NO_GROUP } from './types';
-import { contentType, isInternal, matchUrlPattern, searchQuery, siteName, hostOf, type Alias, DEFAULT_ALIASES } from './url';
+import { contentType, isInternal, matchUrlPattern, searchQuery, shortTitle, siteName, hostOf, type Alias, DEFAULT_ALIASES } from './url';
 
 export type Layer = 'manual' | 'workingSet' | 'rule' | 'opener' | 'search' | 'stale' | 'type' | 'domain';
 
@@ -88,6 +88,12 @@ export function describeRule(match: RuleMatch): string {
   }
 }
 
+/** Name for a chain of tabs opened from one page: that page's title, else its site. */
+export function chainName(root: TabLite, aliases: Alias[]): string {
+  const t = shortTitle(root.title || '', 28);
+  return t && !/^https?:/.test(t) ? t : siteName(root.url, aliases);
+}
+
 export function isFrozen(ws: WorkingSet, now: number, freezeMin: number): boolean {
   return now - ws.lastTouched < freezeMin * 60_000;
 }
@@ -140,10 +146,14 @@ export function classify(tab: TabLite, ctx: ClassifyContext, depth = 0, seen: Se
       const title = ctx.groupTitle(opener.groupId);
       if (title) return { group: title, layer: 'opener', reason: 'Opened from a tab in this group', openerId: opener.id };
     }
+    // Follow the opener where a strong reason sends it. Otherwise the chain is its own group,
+    // named after the page it started from, so a rabbit hole reads as what you were reading.
     const od = classify(opener, ctx, depth + 1, seen);
-    if (od.group) return { group: od.group, layer: 'opener', reason: 'Opened from a tab going here', openerId: opener.id };
+    if (od.group && od.layer && od.layer !== 'domain' && od.layer !== 'type' && od.layer !== 'stale') {
+      return { group: od.group, layer: 'opener', reason: od.layer === 'opener' ? od.reason : 'Opened from a tab going here', openerId: opener.id };
+    }
     if (!isInternal(opener.url) && !opener.pinned) {
-      return { group: siteName(opener.url, ctx.aliases ?? DEFAULT_ALIASES), layer: 'opener', reason: 'Opened from one tab', openerId: opener.id };
+      return { group: chainName(opener, ctx.aliases ?? DEFAULT_ALIASES), layer: 'opener', reason: 'Opened from one tab', openerId: opener.id };
     }
   }
 

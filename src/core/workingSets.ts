@@ -24,6 +24,8 @@ export interface DetectOptions {
 /**
  * Finds groups of tabs with at least `switches` switches between them inside the last
  * `windowMin` minutes. A switch is one activation directly after another tab's activation.
+ * A tab only joins a set if you went to and from it at least twice, so opening a row of
+ * new tabs is not mistaken for a task.
  */
 export function detectSets(history: Activation[], now: number, opts: DetectOptions): DetectedSet[] {
   const since = now - opts.windowMin * 60_000;
@@ -40,21 +42,30 @@ export function detectSets(history: Activation[], now: number, opts: DetectOptio
   const union = (a: number, b: number) => {
     parent.set(find(a), find(b));
   };
-  const edges: [number, number][] = [];
+  // Count switches per pair of tabs. Opening tabs one after another makes a chain of single
+  // switches; bouncing between tabs makes pairs with two or more. Only those count.
+  const weight = new Map<string, number>();
+  const pairKey = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
   for (let i = 1; i < recent.length; i++) {
     const a = recent[i - 1].tabId;
     const b = recent[i].tabId;
     if (a === b) continue;
-    edges.push([a, b]);
+    weight.set(pairKey(a, b), (weight.get(pairKey(a, b)) ?? 0) + 1);
+  }
+  const strong: [number, number, number][] = [];
+  for (const [k, w] of weight) {
+    if (w < 2) continue;
+    const [a, b] = k.split(',').map(Number);
+    strong.push([a, b, w]);
     union(a, b);
   }
   const switchCount = new Map<number, number>();
   const visits = new Map<number, number>();
-  for (const [a, b] of edges) {
+  for (const [a, b, w] of strong) {
     const r = find(a);
-    switchCount.set(r, (switchCount.get(r) ?? 0) + 1);
-    visits.set(a, (visits.get(a) ?? 0) + 1);
-    visits.set(b, (visits.get(b) ?? 0) + 1);
+    switchCount.set(r, (switchCount.get(r) ?? 0) + w);
+    visits.set(a, (visits.get(a) ?? 0) + w);
+    visits.set(b, (visits.get(b) ?? 0) + w);
   }
   const members = new Map<number, number[]>();
   for (const id of visits.keys()) {

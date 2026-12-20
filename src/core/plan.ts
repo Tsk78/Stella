@@ -106,9 +106,9 @@ export function planSort(tabs: TabLite[], groups: GroupLite[], ctx: ClassifyCont
     counts.set(key(m), (counts.get(key(m)) ?? 0) + 1);
     if (SEEDING_LAYERS.has(m.layer)) seeded.add(key(m));
   }
-  let moves = tentative.filter(
-    (m) => m.toGroupId != null || seeded.has(key(m)) || (counts.get(key(m)) ?? 0) >= Math.max(1, ctx.settings.minGroupSize),
-  );
+  // A chain started by one link click is just two tabs; wait for a second link before grouping.
+  const need = (m: Move) => (m.layer === 'opener' ? Math.max(3, ctx.settings.minGroupSize) : Math.max(1, ctx.settings.minGroupSize));
+  let moves = tentative.filter((m) => m.toGroupId != null || seeded.has(key(m)) || (counts.get(key(m)) ?? 0) >= need(m));
 
   if (opts.candidates) {
     const cands = opts.candidates;
