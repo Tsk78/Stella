@@ -17,11 +17,11 @@ export interface GroupView {
   parkedAt?: number;
   lastUsed: number;
   note?: string;
-  tabs: { id: number; title: string; url: string; favIconUrl?: string; discarded: boolean }[];
+  tabs: { id: number; title: string; url: string; favIconUrl?: string; discarded: boolean; lastAccessed?: number }[];
 }
 
 export interface WorkingSetView extends WorkingSet {
-  tabs: { id: number; title: string; url: string; favIconUrl?: string }[];
+  tabs: { id: number; title: string; url: string; favIconUrl?: string; lastAccessed?: number }[];
   frozen: boolean;
 }
 

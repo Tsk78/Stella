@@ -448,7 +448,7 @@ export default defineBackground(() => {
         parkedAt: meta?.parkedAt,
         lastUsed: lastUsed(members),
         note: meta?.note,
-        tabs: [...members.map((t) => ({ id: t.id, title: t.title, url: t.url, favIconUrl: fav.get(t.id), discarded: t.discarded })), ...kept],
+        tabs: [...members.map((t) => ({ id: t.id, title: t.title, url: t.url, favIconUrl: fav.get(t.id), discarded: t.discarded, lastAccessed: t.lastAccessed })), ...kept],
       };
     });
     const byId = new Map(tabs.map((t) => [t.id, t]));
@@ -456,7 +456,7 @@ export default defineBackground(() => {
       .map((w) => ({
         ...w,
         frozen: isFrozen(w, now, g.settings.wsFreezeMin),
-        tabs: w.tabIds.map((id) => byId.get(id)).filter((t): t is TabLite => !!t).map((t) => ({ id: t.id, title: t.title, url: t.url, favIconUrl: fav.get(t.id) })),
+        tabs: w.tabIds.map((id) => byId.get(id)).filter((t): t is TabLite => !!t).map((t) => ({ id: t.id, title: t.title, url: t.url, favIconUrl: fav.get(t.id), lastAccessed: t.lastAccessed })),
       }))
       .sort((a, b) => b.lastTouched - a.lastTouched);
     const review = buildReview(tabs, groups, p, now, g, stored);

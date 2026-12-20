@@ -7,6 +7,7 @@ import { age, DOT, plural, timeAgo } from '../../ui/format';
 import { useOverview } from '../../ui/hooks';
 import { Anchor, Atom, BlackHole, Cassiopeia, Compass, Constellation, Cygnus, Galaxy, Lyra, Nebula } from './Sky';
 import { WORDMARK } from './wordmark';
+import { StarChart } from './StarChart';
 import { Menu, useMenu } from '../../ui/Menu';
 import { groupMenu, hostOf, openPage, parkedTab, tabMenu } from '../../ui/tabActions';
 import { Favicon } from '../../ui/icons';
@@ -235,13 +236,8 @@ function WorkingCard({ working, fallback, revealed, act, group }: { working?: Wo
       <div class="nt-kicker">{working ? 'Working now' : 'Last group'}</div>
       <h2><GroupName g={group} act={act}>{title}</GroupName></h2>
       <p class="nt-sub">{sub}</p>
-      <div class="nt-cons">
-        <Constellation
-          items={tabs.slice(0, 6).map((t) => ({ id: t.id, title: t.title }))}
-          revealed={revealed}
-          onPick={act.goTab}
-          onItemMenu={(e, id) => act.tm(e, id, group)}
-        />
+      <div class="nt-chart">
+        <StarChart tabs={tabs} revealed={revealed} onPick={act.goTab} onMenu={(e, id) => act.tm(e, id, group)} />
       </div>
       <div class="nt-actions">
         <button class="nt-primary" onClick={() => tabs[0] && act.goTab(tabs[0].id)}>Go back to it</button>
