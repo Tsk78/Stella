@@ -8,11 +8,11 @@ import { isFrozen, type ClassifyContext } from '../core/rules';
 import { searchItems } from '../core/search';
 import { parseImport, type StellaFile, type StoredGroup } from '../core/snapshot';
 import { suggestRule, suggestionKey } from '../core/suggest';
-import type { GroupLite, Rule, TabLite, WorkingSet } from '../core/types';
+import type { GroupColor, GroupLite, Rule, TabLite, WorkingSet } from '../core/types';
 import { NO_GROUP, withDefaults } from '../core/types';
 import { isInternal, normalizeForDedupe } from '../core/url';
 import { detectSets, nameForSet, overlaps, pruneSets, setSignature, trimHistory } from '../core/workingSets';
-import type { GroupView, Msg, Overview, PageMsg, SearchEntry, WorkingSetView } from '../lib/messages';
+import type { GroupView, MoveTarget, Msg, Overview, PageMsg, SearchEntry, WorkingSetView } from '../lib/messages';
 import {
   getGlobal, getProfileData, getSession, uid, updateGlobal, updateProfileData, updateSession,
   type Global, type LogEntry, type ProfileData, type Session, type UndoOp,
@@ -36,7 +36,12 @@ export default defineBackground(() => {
 
   // Safari keeps groups itself and must match them to tabs again after a restart.
   strip.start();
-  void serial(() => strip.reconcile());
+  void serial(async () => {
+    await strip.reconcile();
+    // Remember today's group names, so a later rename can be told apart from a first naming.
+    const groups = await strip.allGroups();
+    await updateSession((s) => void (s.groupTitles = { ...Object.fromEntries(groups.map((g) => [g.id, g.title])), ...s.groupTitles }));
+  });
 
   // ---------- context ----------
 
@@ -337,6 +342,59 @@ export default defineBackground(() => {
     if (!(await toPage({ type: 'ui:pending', pending }))) await updateBadge();
   }
 
+  /**
+   * A move the person asked for from Stella's own UI. Tabs from another window follow the
+   * group into its window. Afterwards it counts as a manual move, so it can suggest a rule.
+   */
+  async function moveTabsTo(tabIds: number[], to: MoveTarget) {
+    const tabs = (await Promise.all(tabIds.map((id) => browser.tabs.get(id).catch(() => null)))).filter((t): t is Browser.tabs.Tab => !!t?.id && !t.pinned);
+    if (!tabs.length) return;
+    const ops: UndoOp[] = [];
+    for (const t of tabs) {
+      const from = await strip.groupIdOf(t);
+      ops.push({ kind: 'move', tabId: t.id!, windowId: t.windowId, fromGroupId: from, fromTitle: from !== NO_GROUP ? (await strip.getGroup(from))?.title : undefined, fromIndex: t.index });
+    }
+    const ids = tabs.map((t) => t.id!);
+    await markOwn(ids);
+    let label: string;
+    let target = NO_GROUP;
+    const n = ids.length === 1 ? 'a tab' : `${ids.length} tabs`;
+    if ('ungroup' in to) {
+      await strip.ungroup(ids);
+      label = `Took ${n} out of its group`;
+    } else if ('groupId' in to) {
+      const g = await strip.getGroup(to.groupId);
+      if (!g) return;
+      // Where the group's tabs are now. On Safari a group can have moved to a window of its own.
+      const members = (await strip.tabsInGroup(g.id)).filter((t) => !ids.includes(t.id!));
+      const win = !members.length || members.some((t) => t.windowId === g.windowId) ? g.windowId : mode(members.map((t) => t.windowId));
+      const away = ids.filter((id) => tabs.find((t) => t.id === id)!.windowId !== win);
+      if (away.length) await browser.tabs.move(away, { windowId: win, index: -1 });
+      await strip.group(ids, { groupId: g.id });
+      target = g.id;
+      label = `Moved ${n} to ${g.title || 'a group'}`;
+    } else {
+      const title = to.newGroup.trim() || 'New group';
+      const win = tabs[0].windowId;
+      const away = ids.filter((id) => tabs.find((t) => t.id === id)!.windowId !== win);
+      if (away.length) await browser.tabs.move(away, { windowId: win, index: -1 });
+      target = await strip.group(ids, { windowId: win });
+      await strip.updateGroup(target, { title, color: colorFor(title) });
+      label = `Started ${title} with ${n}`;
+    }
+    const entry = await log(label, ops, false);
+    await broadcastChanged();
+    // A deliberate move is the best signal there is for a rule. Safari has no other way to get one.
+    if (target !== NO_GROUP) await onManualMove(ids[0], target);
+    else await updateSession((s) => void ids.forEach((id) => (s.manual[id] = { title: '', groupId: NO_GROUP })));
+    return { ok: true, logId: entry?.id };
+  }
+
+  async function lockGroup(groupId: number, title: string) {
+    const ids = (await strip.tabsInGroup(groupId)).map((t) => t.id!).filter((id) => id != null);
+    await updateSession((s) => void ids.forEach((id) => (s.manual[id] = { title, groupId })));
+  }
+
   async function acceptRule() {
     const s = await getSession();
     if (s.pending?.kind !== 'rule') return;
@@ -416,6 +474,11 @@ export default defineBackground(() => {
       reviewDue: reviewDue(g.lastReviewAt, now, review),
       lastSnapshotAt: g.lastSnapshotAt,
       lastLog: p.log.find((e) => !e.undone),
+      caps: { discard: strip.caps.discard },
+      loose: tabs
+        .filter((t) => t.groupId === NO_GROUP && !t.pinned)
+        .sort((a, b) => a.windowId - b.windowId || a.index - b.index)
+        .map((t) => ({ id: t.id, windowId: t.windowId, title: t.title, url: t.url, favIconUrl: fav.get(t.id), discarded: t.discarded, active: t.active })),
     };
   }
 
@@ -425,7 +488,7 @@ export default defineBackground(() => {
       .map((gr) => {
         const m = p.groupMeta[gr.title]!;
         const members = tabs.filter((t) => t.groupId === gr.id);
-        return { title: gr.title, tabCount: members.length + (stored.get(gr.id)?.length ?? 0), lastOpened: m.lastOpened ?? lastUsed(members), note: m.note };
+        return { title: gr.title, groupId: gr.id, tabCount: members.length + (stored.get(gr.id)?.length ?? 0), lastOpened: m.lastOpened ?? lastUsed(members), note: m.note };
       });
   }
 
@@ -494,13 +557,13 @@ export default defineBackground(() => {
       const gr = lite.groupId !== NO_GROUP ? gById.get(lite.groupId) : undefined;
       const parked = gr && p.groupMeta[gr.title]?.parkedAt;
       if (parked) continue;
-      entries.push({ key: `t${t.id}`, kind: 'tab', title: lite.title, url: lite.url, group: gr?.title, groupColor: gr?.color, note: gr ? p.groupMeta[gr.title]?.note : undefined, tabId: lite.id, favIconUrl: t.favIconUrl ?? icons(lite.url) });
+      entries.push({ key: `t${t.id}`, kind: 'tab', title: lite.title, url: lite.url, group: gr?.title, groupColor: gr?.color, note: gr ? p.groupMeta[gr.title]?.note : undefined, tabId: lite.id, groupId: gr?.id, favIconUrl: t.favIconUrl ?? icons(lite.url) });
     }
     for (const gr of groups) {
       const m = p.groupMeta[gr.title];
       if (!m?.parkedAt) continue;
       const members = [...tabs.filter((t) => t.groupId === gr.id), ...(stored.get(gr.id) ?? [])];
-      entries.push({ key: `p${gr.id}`, kind: 'parked', title: gr.title, groupColor: gr.color, url: members.map((t) => t.url + ' ' + t.title).join(' '), note: m.note, groupTitle: gr.title, tabCount: members.length });
+      entries.push({ key: `p${gr.id}`, kind: 'parked', title: gr.title, groupId: gr.id, groupColor: gr.color, url: members.map((t) => t.url + ' ' + t.title).join(' '), note: m.note, groupTitle: gr.title, tabCount: members.length });
     }
     const profiles = allProfiles ? g.profiles : g.profiles.filter((x) => x.id === g.activeProfile);
     for (const prof of profiles) {
@@ -761,8 +824,25 @@ export default defineBackground(() => {
 
   strip.onGroupUpdated((group) =>
     void serial(async () => {
-      // A group named after a manual move: record the name, and maybe suggest a rule.
       const s = await getSession();
+      // A rename (a named group given a new name, in the tab strip or in Stella) is a choice the
+      // person made: lock its tabs to it, so Sort now and rules never pull them back out.
+      const before = s.groupTitles?.[group.id];
+      if (group.title !== before) {
+        await updateSession((ss) => void ((ss.groupTitles ??= {})[group.id] = group.title ?? ''));
+        if (before && group.title) {
+          await lockGroup(group.id, group.title);
+          // Notes and parking state are keyed by name, so they follow a rename made in the tab strip.
+          const now = group.title;
+          await updateProfileData((p) => {
+            if (p.groupMeta[before] && !p.groupMeta[now]) {
+              p.groupMeta[now] = p.groupMeta[before];
+              delete p.groupMeta[before];
+            }
+          });
+        }
+      }
+      // A group named after a manual move: record the name, and maybe suggest a rule.
       const tabsInIt = Object.entries(s.manual).filter(([, lock]) => lock.groupId === group.id && lock.title !== group.title);
       if (tabsInIt.length) {
         await updateSession((ss) => {
@@ -810,6 +890,40 @@ export default defineBackground(() => {
       }
       case 'focusTab':
         return focusTab(msg.tabId);
+      case 'moveTabs':
+        return moveTabsTo(msg.tabIds, msg.to);
+      case 'closeTabs': {
+        const ops = await closeTabs(msg.tabIds);
+        const entry = await log(`Closed ${msg.tabIds.length === 1 ? 'a tab' : `${msg.tabIds.length} tabs`}`, ops, false);
+        await broadcastChanged();
+        return { ok: true, logId: entry?.id };
+      }
+      case 'sleepTabs': {
+        const live = (await Promise.all(msg.tabIds.map((id) => browser.tabs.get(id).catch(() => null)))).filter((t): t is Browser.tabs.Tab => !!t);
+        const done = await strip.discard(await strip.toLite(live));
+        await broadcastChanged();
+        return { ok: done.length > 0 };
+      }
+      case 'editGroup': {
+        const patch: { title?: string; color?: GroupColor } = {};
+        if (msg.title != null && msg.title.trim()) patch.title = msg.title.trim();
+        if (msg.color) patch.color = msg.color;
+        if (patch.title) {
+          // Notes and parking state are keyed by title, so they follow the rename.
+          const old = (await strip.getGroup(msg.groupId))?.title;
+          if (old && old !== patch.title) {
+            await updateProfileData((p) => {
+              if (p.groupMeta[old] && !p.groupMeta[patch.title!]) {
+                p.groupMeta[patch.title!] = p.groupMeta[old];
+                delete p.groupMeta[old];
+              }
+            });
+          }
+        }
+        await strip.updateGroup(msg.groupId, patch);
+        if (patch.title) await lockGroup(msg.groupId, patch.title);
+        return broadcastChanged();
+      }
       case 'searchData':
         return searchData(msg.allProfiles);
       case 'openResult':

@@ -134,3 +134,120 @@ export function Constellation({ items, revealed, labels = true, small = false }:
     </div>
   );
 }
+
+const FAINT = 'rgba(215,225,255,.35)';
+
+/**
+ * A black hole in the same line-art hand: the far side of the accretion disk, the shadow that
+ * hides it, the photon ring, the disk's near side crossing in front, and the far side's light
+ * bent over the top. Warm, faded strokes for the disk so it reads apart from the star lines.
+ */
+export function BlackHole() {
+  const disk = 'rgba(236,220,190,';
+  return (
+    <svg class="sky-art sky-hole" aria-hidden="true" viewBox="0 0 300 200" fill="none">
+      <defs>
+        <radialGradient id="bh-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0.3" stop-color="rgba(236,220,190,.14)" />
+          <stop offset="1" stop-color="rgba(236,220,190,0)" />
+        </radialGradient>
+      </defs>
+      <circle cx="150" cy="100" r="78" fill="url(#bh-glow)" />
+      {/* The far side of the disk, bent by gravity into a halo over the top and under the bottom. */}
+      <ellipse cx="150" cy="100" rx="58" ry="52" stroke={disk + '.75)'} stroke-width="1.1" class="glow" />
+      <ellipse cx="150" cy="100" rx="70" ry="64" stroke={disk + '.3)'} stroke-dasharray="1.5 4" />
+      <ellipse cx="150" cy="100" rx="46" ry="40" stroke={disk + '.4)'} />
+      {/* The shadow, and the photon ring at its edge. */}
+      <circle cx="150" cy="100" r="31" fill="#04060c" />
+      <circle cx="150" cy="100" r="32" stroke="rgba(255,242,220,.9)" stroke-width="1.2" class="glow" />
+      {/* The disk itself, nearly edge on, crossing in front of the shadow. */}
+      <g stroke-width="1">
+        <ellipse cx="150" cy="102" rx="136" ry="13" stroke={disk + '.55)'} />
+        <ellipse cx="150" cy="102" rx="108" ry="9" stroke={disk + '.3)'} stroke-dasharray="2 4" />
+        <path d="M70 102 A80 6 0 0 0 230 102" stroke={disk + '.85)'} stroke-width="1.3" />
+      </g>
+      <g fill="#fff" class="glow">
+        <circle cx="14" cy="102" r="2" /><circle cx="286" cy="102" r="1.8" /><circle cx="230" cy="110" r="1.4" /><circle cx="64" cy="94" r="1.2" />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * A nebula: fractal noise, tinted and faded out at the edges. Rendered once, never animated.
+ * `tone` picks the tint; the seed keeps each cloud's shape different but stable.
+ */
+export function Nebula({ id, tone, seed, class: cls }: { id: string; tone: 'violet' | 'teal' | 'rose'; seed: number; class: string }) {
+  // Colour matrices that map noise to a dim, mostly transparent colour.
+  const m = {
+    violet: '0 0 0 0 0.38  0 0 0 0 0.36  0 0 0 0 0.98  0 0 0 2.6 -1.25',
+    teal: '0 0 0 0 0.16  0 0 0 0 0.62  0 0 0 0 0.76  0 0 0 2.6 -1.25',
+    rose: '0 0 0 0 0.86  0 0 0 0 0.38  0 0 0 0 0.66  0 0 0 2.6 -1.3',
+  }[tone];
+  return (
+    <svg class={`sky-neb ${cls}`} aria-hidden="true" viewBox="0 0 600 400" preserveAspectRatio="none">
+      <defs>
+        <filter id={`${id}-f`} x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.0035 0.0075" numOctaves="4" seed={seed} />
+          <feColorMatrix type="matrix" values={m.replace(/  /g, ' ')} />
+          <feGaussianBlur stdDeviation="5" />
+        </filter>
+        <radialGradient id={`${id}-g`} cx="50%" cy="50%" r="50%">
+          <stop offset="0.25" stop-color="#fff" />
+          <stop offset="1" stop-color="#000" />
+        </radialGradient>
+        <mask id={`${id}-m`}>
+          <rect width="600" height="400" fill={`url(#${id}-g)`} />
+        </mask>
+      </defs>
+      <rect width="600" height="400" filter={`url(#${id}-f)`} mask={`url(#${id}-m)`} />
+    </svg>
+  );
+}
+
+/** Small real constellations, drawn plainly: stars, and the lines between them. */
+function Figure({ cls, w, h, stars, lines }: { cls: string; w: number; h: number; stars: [number, number, number][]; lines: string }) {
+  return (
+    <svg class={`sky-art sky-fig ${cls}`} aria-hidden="true" viewBox={`0 0 ${w} ${h}`} fill="none">
+      <path d={lines} stroke={FAINT} stroke-width="1" />
+      <g fill="#fff" class="glow">{stars.map(([x, y, r]) => <circle cx={x} cy={y} r={r} />)}</g>
+    </svg>
+  );
+}
+
+/** Cassiopeia, the W. */
+export const Cassiopeia = () => (
+  <Figure cls="sky-cas" w={180} h={90} stars={[[8, 30, 2.4], [52, 72, 2.8], [92, 38, 3], [134, 70, 2.4], [172, 14, 2.6]]} lines="M8 30L52 72L92 38L134 70L172 14" />
+);
+
+/** Lyra: Vega, and the small parallelogram below it. */
+export const Lyra = () => (
+  <Figure cls="sky-lyr" w={90} h={130} stars={[[30, 10, 3.6], [44, 40, 1.8], [24, 44, 1.6], [34, 78, 2], [62, 70, 2.2], [50, 118, 1.8]]} lines="M30 10L44 40L24 44L30 10M44 40L62 70L50 118M24 44L34 78L62 70" />
+);
+
+/** Cygnus, the Northern Cross. */
+export const Cygnus = () => (
+  <Figure cls="sky-cyg" w={170} h={190} stars={[[90, 8, 3.4], [86, 70, 2.6], [22, 52, 2.2], [150, 96, 2.2], [80, 128, 2], [70, 182, 2.8], [44, 58, 1.4]]} lines="M90 8L86 70L80 128L70 182M22 52L44 58L86 70L150 96" />
+);
+
+/** A distant spiral galaxy: two arms of dots, tilted. */
+export function Galaxy({ cls }: { cls: string }) {
+  const dots: [number, number, number][] = [];
+  for (let arm = 0; arm < 2; arm++) {
+    for (let i = 1; i < 26; i++) {
+      const t = i / 25;
+      const a = arm * Math.PI + t * Math.PI * 2.3;
+      const r = 4 + t * 52;
+      dots.push([60 + Math.cos(a) * r, 60 + Math.sin(a) * r, 0.5 + (1 - t) * 1.1]);
+    }
+  }
+  return (
+    <svg class={`sky-art sky-gal ${cls}`} aria-hidden="true" viewBox="0 0 120 120" fill="none">
+      <g transform="rotate(-28 60 60) scale(1 .42) translate(0 82)">
+        <circle cx="60" cy="60" r="9" fill="rgba(220,228,255,.22)" />
+        <circle cx="60" cy="60" r="3" fill="#fff" class="glow" />
+        <g fill="rgba(225,232,255,.75)">{dots.map(([x, y, r]) => <circle cx={x} cy={y} r={r} />)}</g>
+      </g>
+    </svg>
+  );
+}

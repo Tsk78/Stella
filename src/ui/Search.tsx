@@ -3,6 +3,7 @@ import { searchItems, type SearchHit } from '../core/search';
 import { send, type SearchEntry } from '../lib/messages';
 import { Favicon, SearchIcon } from './icons';
 import { DOT, hostLabel, isMac, plural } from './format';
+import { Menu, useMenu, type MenuEntry } from './Menu';
 
 const SECTION: Record<SearchEntry['kind'], string> = { tab: 'Open tabs', parked: 'Parked', archived: 'Saved' };
 
@@ -35,6 +36,8 @@ export interface SearchProps {
 export function Search({ onClose, onOpened, placeholder = 'Search tabs, groups, notes', autoFocus = true, quietWhenEmpty, shortcut, compact, onQueryChange }: SearchProps) {
   const [entries, setEntries] = useState<SearchEntry[]>([]);
   const [all, setAll] = useState(false);
+  const [rev, setRev] = useState(0);
+  const [menu, openMenu, closeMenu] = useMenu();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -42,7 +45,7 @@ export function Search({ onClose, onOpened, placeholder = 'Search tabs, groups, 
 
   useEffect(() => {
     send({ type: 'searchData', allProfiles: all }).then(setEntries).catch(() => setEntries([]));
-  }, [all]);
+  }, [all, rev]);
   useEffect(() => {
     if (autoFocus) setTimeout(() => input.current?.focus(), 0);
   }, [autoFocus]);
@@ -86,9 +89,29 @@ export function Search({ onClose, onOpened, placeholder = 'Search tabs, groups, 
   };
 
   const showList = !(quietWhenEmpty && !q.trim());
+
+  // Right-click on a result: open it, rename its group, or copy its link.
+  const menuFor = (e: SearchEntry): MenuEntry[] => {
+    const items: MenuEntry[] = [{ label: e.kind === 'tab' ? 'Go to tab' : e.kind === 'parked' ? 'Wake group' : 'Reopen', onSelect: () => void open({ item: e } as SearchHit<SearchEntry>) }];
+    const gid = e.groupId;
+    const title = e.kind === 'tab' ? e.group : e.groupTitle;
+    if (gid != null && title) {
+      items.push({
+        label: e.kind === 'tab' ? `Rename ${title}` : 'Rename group',
+        prompt: {
+          placeholder: 'Group name',
+          value: title,
+          onSubmit: (t) => void send({ type: 'editGroup', groupId: gid, title: t }).then(() => setRev((r) => r + 1)),
+        },
+      });
+    }
+    if (e.kind === 'tab' && e.url) items.push({ label: 'Copy link', onSelect: () => void navigator.clipboard?.writeText(e.url).catch(() => undefined) });
+    return items;
+  };
   let lastKind = '';
 
   return (
+    <>
     <div class={`st-search${compact ? ' st-compact' : ''}`} onKeyDown={onKey}>
       <label class="st-field">
         <SearchIcon size={compact ? 14 : 16} />
@@ -140,6 +163,7 @@ export function Search({ onClose, onOpened, placeholder = 'Search tabs, groups, 
                     style={e.groupColor ? { '--gc': DOT[e.groupColor] } : undefined}
                     onMouseMove={() => setSel(i)}
                     onClick={() => void open(h)}
+                    onContextMenu={(ev) => openMenu(ev, e.title, menuFor(e))}
                   >
                     {e.kind === 'tab' ? <Favicon url={e.favIconUrl} page={e.url} /> : <span class={`st-glyph st-${e.kind}`} aria-hidden="true" />}
                     <span class="st-main">
@@ -165,6 +189,8 @@ export function Search({ onClose, onOpened, placeholder = 'Search tabs, groups, 
         </>
       )}
     </div>
+    {menu && <Menu at={menu} onClose={closeMenu} />}
+    </>
   );
 }
 

@@ -98,7 +98,7 @@
   border-radius: 6px;
   cursor: pointer;
 }
-.pg-primary { background: var(--accent); color: var(--on-accent); border: 0; }
+.pg-primary { background: var(--accent-fill); color: var(--on-accent); border: 0; }
 .pg-primary:hover { background: var(--accent-hover); }
 .pg-btn { background: var(--raised); color: var(--ink); border: 1px solid var(--field-line); font-weight: 500; }
 .pg-btn:hover { background: var(--hover); }

@@ -38,10 +38,18 @@ export interface Overview {
   reviewDue: boolean;
   lastSnapshotAt: number;
   lastLog?: LogEntry;
+  /** What this browser can do: Safari cannot unload single tabs. */
+  caps: { discard: boolean };
+  /** Open tabs in no group, for the groups page. */
+  loose: { id: number; windowId: number; title: string; url: string; favIconUrl?: string; discarded: boolean; active: boolean }[];
 }
+
+export type MoveTarget = { groupId: number } | { newGroup: string } | { ungroup: true };
 
 export interface SearchEntry extends SearchItem {
   tabId?: number;
+  /** The tab's group, or the parked group itself, for renaming from a result. */
+  groupId?: number;
   groupTitle?: string;
   archivedId?: string;
   favIconUrl?: string;
@@ -60,6 +68,12 @@ export type Msg =
   | { type: 'wake'; groupId: number }
   | { type: 'focusGroup'; groupId: number }
   | { type: 'focusTab'; tabId: number }
+  /** Move open tabs into a group, a new group, or out of any group. Logged with undo. */
+  | { type: 'moveTabs'; tabIds: number[]; to: MoveTarget }
+  | { type: 'closeTabs'; tabIds: number[] }
+  /** Unload a tab from memory without closing it. Chromium only. */
+  | { type: 'sleepTabs'; tabIds: number[] }
+  | { type: 'editGroup'; groupId: number; title?: string; color?: GroupColor }
   | { type: 'searchData'; allProfiles: boolean }
   | { type: 'openResult'; entry: SearchEntry }
   | { type: 'acceptWorkingSet'; name: string }
