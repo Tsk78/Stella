@@ -1,5 +1,5 @@
 body { background: var(--bg); }
-.rv { max-width: 880px; margin: 56px auto; padding: 36px 40px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.rv { max-width: 880px; margin: 56px auto; padding: 36px 40px; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; }
 .rv-head { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 500; }
 .rv h1 { margin-top: 18px; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
 .rv-lede { margin: 6px 0 28px; }
@@ -13,10 +13,10 @@ td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--line-2); vertical-
 .rv-note { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 td:last-child { text-align: right; }
 .seg { display: inline-flex; border: 1px solid var(--field-line); border-radius: 6px; overflow: hidden; }
-.seg-b { border: 0; border-left: 1px solid var(--field-line); background: #fff; height: 28px; padding: 0 10px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--ink-2); }
+.seg-b { border: 0; border-left: 1px solid var(--field-line); background: var(--raised); height: 28px; padding: 0 10px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--ink-2); }
 .seg-b:first-child { border-left: 0; }
 .seg-b:hover { background: var(--hover); }
-.seg-b[aria-checked='true'] { background: var(--ink); color: #fff; }
+.seg-b[aria-checked='true'] { background: var(--ink); color: var(--paper); }
 .seg-b.seg-delete[aria-checked='true'] { background: var(--danger); }
 .rv-small { font-size: 12px; }
 .rv-foot { display: flex; justify-content: flex-end; gap: 10px; padding-top: 20px; border-top: 1px solid var(--line); margin-top: 8px; }

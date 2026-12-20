@@ -8,6 +8,8 @@ import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import type { PageMsg } from '../../lib/messages';
 import searchCss from '../../ui/search.css?inline';
+import tokensCss from '../../ui/tokens.css?inline';
+import { applyTheme } from '../../ui/theme';
 import pageCss from './page.css?inline';
 import { PageUi, bus } from './PageUi';
 
@@ -26,9 +28,10 @@ export default defineContentScript({
 
     const host = document.createElement('stella-ui');
     host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
+    applyTheme(host);
     const root = host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
-    style.textContent = searchCss + pageCss;
+    style.textContent = tokensCss + searchCss + pageCss;
     root.append(style);
     const mount = document.createElement('div');
     root.append(mount);

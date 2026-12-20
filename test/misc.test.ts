@@ -88,6 +88,15 @@ describe('search', () => {
     expect(fuzzyMatch('ghstl', 'GitHub · stella')).not.toBeNull();
     expect(fuzzyMatch('zzz', 'GitHub')).toBeNull();
   });
+  it('drops letters scattered across the middles of words', () => {
+    expect(fuzzyMatch('hero', 'The Patron of Villains - Chapter 60')).toBeNull();
+    expect(fuzzyMatch('hero', '30 Years Have Passed Since the Prologue')).toBeNull();
+    expect(fuzzyMatch('gd', 'Thesis - Google Docs')).not.toBeNull();
+  });
+  it('prefers a match at the start of a word, even if a mid-word one comes first', () => {
+    const m = fuzzyMatch('hero', 'Superheroes and the Hero Journey')!;
+    expect(m.ranges).toEqual([[20, 24]]);
+  });
   it('matches notes and prefers open tabs', () => {
     const hits = searchItems(
       [

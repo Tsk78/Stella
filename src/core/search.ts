@@ -13,7 +13,15 @@ export function fuzzyMatch(query: string, text: string): Match | null {
   const q = query.trim().toLowerCase();
   if (!q) return { score: 0, ranges: [] };
   const t = text.toLowerCase();
-  const idx = t.indexOf(q);
+  // Contiguous match. Prefer an occurrence at the start of a word over the first one.
+  let idx = -1;
+  for (let i = t.indexOf(q); i !== -1; i = t.indexOf(q, i + 1)) {
+    if (idx === -1) idx = i;
+    if (i === 0 || WORD_BREAK.test(t[i - 1])) {
+      idx = i;
+      break;
+    }
+  }
   if (idx !== -1) {
     const atWord = idx === 0 || WORD_BREAK.test(t[idx - 1]);
     return { score: 100 + (idx === 0 ? 30 : atWord ? 20 : 0) - Math.min(idx, 40) / 4 + (q.length / t.length) * 10, ranges: [[idx, idx + q.length]] };
@@ -32,26 +40,37 @@ export function fuzzyMatch(query: string, text: string): Match | null {
     }
     if (ranges.length === words.length) return { score: 70 - ranges[0][0] / 10, ranges: ranges.sort((a, b) => a[0] - b[0]) };
   }
-  // Subsequence, rewarding letters that start words and runs of adjacent letters.
+  // Initials and word starts, like "gd" for Google Docs or "ghstl" for GitHub · stella.
+  // Each new word must be entered at its first letter; letters scattered across the middles
+  // of other words don't count.
   let score = 0;
   let ti = 0;
   let prev = -2;
   const ranges: [number, number][] = [];
   for (const ch of q.replace(/\s+/g, '')) {
-    const found = t.indexOf(ch, ti);
-    if (found === -1) return null;
-    if (found === prev + 1) {
+    if (prev >= 0 && t[prev + 1] === ch) {
       score += 3;
-      ranges[ranges.length - 1][1] = found + 1;
-    } else {
-      score += found === 0 || WORD_BREAK.test(t[found - 1]) ? 2 : 0;
-      score -= Math.min(found - ti, 10) * 0.3;
-      ranges.push([found, found + 1]);
+      ranges[ranges.length - 1][1] = prev + 2;
+      prev += 1;
+      ti = prev + 1;
+      continue;
     }
+    let found = -1;
+    for (let i = t.indexOf(ch, ti); i !== -1; i = t.indexOf(ch, i + 1)) {
+      const wordStart = i === 0 || WORD_BREAK.test(t[i - 1]);
+      // Inside the word the last letter matched in, a skip is fine ("gh" in "github").
+      const sameWord = prev >= 0 && !WORD_BREAK.test(t.slice(prev, i + 1));
+      if (wordStart || sameWord) {
+        found = i;
+        break;
+      }
+    }
+    if (found === -1) return null;
+    score += 2 - Math.min(found - ti, 30) * 0.1;
+    ranges.push([found, found + 1]);
     prev = found;
     ti = found + 1;
   }
-  if (ranges.length > Math.max(3, Math.ceil(q.length * 0.8))) return null; // too scattered to be useful
   return { score: 20 + score, ranges };
 }
 

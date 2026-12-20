@@ -140,7 +140,7 @@ export function Search({ onClose, onOpened, placeholder = 'Search tabs, groups, 
                     onMouseMove={() => setSel(i)}
                     onClick={() => void open(h)}
                   >
-                    {e.kind === 'tab' ? <Favicon url={e.favIconUrl} /> : <span class={`st-glyph st-${e.kind}`} aria-hidden="true" />}
+                    {e.kind === 'tab' ? <Favicon url={e.favIconUrl} page={e.url} /> : <span class={`st-glyph st-${e.kind}`} aria-hidden="true" />}
                     <span class="st-main">
                       <span class="st-title"><Highlight text={e.title || hostLabel(e.url)} ranges={h.titleRanges} /></span>
                       <span class="st-meta">

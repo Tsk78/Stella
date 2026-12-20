@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 /** Line icons drawn for Stella. Decorative unless given a label. */
 
 export function Mark({ size = 18, color = 'currentColor' }: { size?: number; color?: string }) {
@@ -57,7 +58,27 @@ export function Star({ size = 64 }: { size?: number }) {
   );
 }
 
-export function Favicon({ url, size = 14 }: { url?: string; size?: number }) {
-  if (!url || url.startsWith('chrome://')) return <span class="fav" style={{ width: size, height: size }} aria-hidden="true" />;
-  return <img class="fav" src={url} width={size} height={size} alt="" loading="lazy" referrerpolicy="no-referrer" />;
+/**
+ * The site's icon when the browser gives one. Otherwise, and if it fails to load, the first
+ * letter of the site. Safari often gives none. No third-party icon services: they would learn
+ * which sites you have open.
+ */
+export function Favicon({ url, page, size = 14 }: { url?: string; page?: string; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  const usable = url && !broken && !/^(chrome|brave|about|edge):/.test(url);
+  if (usable) return <img class="fav" src={url} width={size} height={size} alt="" loading="lazy" referrerpolicy="no-referrer" onError={() => setBroken(true)} />;
+  return (
+    <span class="fav fav-letter" style={{ width: size, height: size, fontSize: Math.round(size * 0.64) }} aria-hidden="true">
+      {siteLetter(page)}
+    </span>
+  );
+}
+
+function siteLetter(page?: string): string {
+  try {
+    const host = new URL(page ?? '').hostname.replace(/^(www|m|mobile)\./, '');
+    return (host[0] ?? '').toUpperCase();
+  } catch {
+    return '';
+  }
 }

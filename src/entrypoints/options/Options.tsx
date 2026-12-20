@@ -18,6 +18,7 @@ const SECTIONS = [
   ...(SAFARI ? [['tabbar', 'Tab bar']] : []),
   ['parking', 'Parking and budget'],
   ['sets', 'Working sets'],
+  ['appearance', 'Appearance'],
   ['newtab', 'New tab page'],
   ['profiles', 'Profiles'],
   ['sync', 'Sync file and export'],
@@ -117,6 +118,17 @@ export function Options() {
           </Row>
           <Row label="Show undo toasts on the page">
             <Toggle checked={st.toasts} onChange={(v) => set({ toasts: v })} />
+          </Row>
+        </section>
+
+        <section id="appearance">
+          <h2>Appearance</h2>
+          <Row label="Theme" hint="For settings, the popup and quick search on pages. The new tab page is always a night sky.">
+            <select class="opt-select" value={st.theme} onChange={(e) => set({ theme: (e.target as HTMLSelectElement).value as Settings['theme'] })}>
+              <option value="system">Match system</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
           </Row>
         </section>
 

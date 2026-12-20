@@ -70,6 +70,8 @@ export interface Settings {
   snapshotEveryMin: number;
   newTabPage: boolean;
   toasts: boolean;
+  /** Colour theme for Stella's pages, popup and page overlay. The new tab stays dark. */
+  theme: 'system' | 'light' | 'dark';
   /**
    * Safari only, where groups can't show in the tab bar. 'together' keeps each group's tabs
    * side by side, 'windows' gives each group its own window, 'off' leaves tabs where they are.
@@ -94,6 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   snapshotEveryMin: 15,
   newTabPage: true,
   toasts: true,
+  theme: 'system',
   safariLayout: 'together',
   safariTitleMarks: false,
 };

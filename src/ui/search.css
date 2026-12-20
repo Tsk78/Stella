@@ -1,13 +1,5 @@
-/* Quick search. Themed through custom properties so it works on light pages, the dark new tab and inside a page's shadow root. */
+/* Quick search. Colours come from tokens.css, so it follows the theme on pages, the popup and the new tab. */
 .st-search {
-  --ink: #1c1c1a;
-  --muted: #6b6a65;
-  --line: #e6e5e0;
-  --field: #fafaf8;
-  --field-line: #d9d8d3;
-  --hover: #f1f1ed;
-  --mark: #e5eaff;
-  --accent: #2c4bd1;
   color: var(--ink);
   font: 13px/1.4 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
   display: flex;
@@ -72,13 +64,14 @@
 .st-row[aria-selected='true'] { background: var(--hover); }
 .st-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .st-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-title mark { background: var(--mark); color: inherit; border-radius: 2px; }
+.st-title mark { background: var(--mark); color: var(--mark-ink); border-radius: 2px; padding: 0 1px; margin: 0 -1px; }
 .st-meta, .st-note { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-note { font-style: italic; }
 .st-enter { color: var(--muted); font-size: 12px; padding-top: 1px; }
 .st-empty { padding: 16px 8px; color: var(--muted); }
-.fav, .st-glyph { width: 14px; height: 14px; border-radius: 3px; flex: none; margin-top: 2px; background: var(--line); display: inline-block; }
+.fav, .st-glyph { width: 14px; height: 14px; border-radius: 3px; flex: none; margin-top: 2px; background: var(--tile); display: inline-block; }
 img.fav { background: none; }
+.fav-letter { display: inline-flex; align-items: center; justify-content: center; color: var(--tile-ink); background: var(--tile); font-weight: 600; line-height: 1; letter-spacing: 0; }
 .st-glyph.st-parked { background: none; border: 1.5px dashed var(--muted); box-sizing: border-box; }
 .st-glyph.st-archived { background: none; border: 1.5px solid var(--muted); box-sizing: border-box; }
 .st-foot {
@@ -93,12 +86,3 @@ img.fav { background: none; }
 .st-foot-r { margin-left: auto; }
 .st-compact .st-field { height: 40px; padding: 0 12px; }
 .st-compact .st-field input { font-size: 13px; }
-
-.st-dark {
-  --ink: #e9ecf4;
-  --muted: rgba(233, 236, 244, 0.58);
-  --line: rgba(255, 255, 255, 0.12);
-  --field-line: rgba(255, 255, 255, 0.25);
-  --hover: rgba(255, 255, 255, 0.08);
-  --mark: rgba(140, 165, 255, 0.32);
-}

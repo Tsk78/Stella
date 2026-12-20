@@ -1,0 +1,65 @@
+/*
+ * Colour tokens for every Stella surface. Light by default, dark when the system is dark,
+ * and data-theme="light" | "dark" on <html> (or on the page overlay's host) to override.
+ * :host covers the quick search overlay, which lives in a shadow root on web pages.
+ */
+:root, :host {
+  --ink: #1c1c1a;
+  --ink-2: #3a3a37;
+  --muted: #6b6a65;
+  --faint: #8a8984;
+  --line: #e6e5e0;
+  --line-2: #eeede9;
+  --field: #fafaf8;
+  --field-line: #d9d8d3;
+  --hover: #f1f1ed;
+  --paper: #fff;
+  --raised: #fff;
+  --bg: #f7f7f4;
+  --accent: #2c4bd1;
+  --accent-ink: #1e3699;
+  --accent-hover: #2440b8;
+  --on-accent: #fff;
+  --danger: #b3412f;
+  --tint: #f2f4fd;
+  --tint-line: #dfe4fa;
+  --mark: #dde4ff;
+  --mark-ink: #13286f;
+  --tile: #ebeae5;
+  --tile-ink: #5e5d58;
+  --switch-off: #d9d8d3;
+  --scrim: rgba(20, 20, 18, 0.18);
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --toast: #1c1c1a;
+  --toast-ink: #fff;
+  --toast-link: #b7c4ff;
+  color-scheme: light;
+}
+
+/* The dark set. Kept as one block so both selectors below stay in step. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']), :host(:not([data-theme='light'])) {
+    --ink: #e8e8e4; --ink-2: #cfcfca; --muted: #9d9c96; --faint: #7b7a75;
+    --line: #2e2e2b; --line-2: #262624; --field: #1f1f1d; --field-line: #3a3a37; --hover: #2a2a27;
+    --paper: #181817; --raised: #1f1f1d; --bg: #121211;
+    --accent: #7d93ff; --accent-ink: #a9b8ff; --accent-hover: #6f86f5; --on-accent: #0d1330;
+    --danger: #e57b68; --tint: #1d2340; --tint-line: #2c3563;
+    --mark: rgba(125, 147, 255, 0.3); --mark-ink: #fff;
+    --tile: #2e2e2b; --tile-ink: #bdbcb6; --switch-off: #45453f;
+    --scrim: rgba(0, 0, 0, 0.45); --shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --toast: #2a2a27; --toast-ink: #f2f2ee; --toast-link: #a9b8ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'], :host([data-theme='dark']), .st-dark {
+  --ink: #e8e8e4; --ink-2: #cfcfca; --muted: #9d9c96; --faint: #7b7a75;
+  --line: #2e2e2b; --line-2: #262624; --field: #1f1f1d; --field-line: #3a3a37; --hover: #2a2a27;
+  --paper: #181817; --raised: #1f1f1d; --bg: #121211;
+  --accent: #7d93ff; --accent-ink: #a9b8ff; --accent-hover: #6f86f5; --on-accent: #0d1330;
+  --danger: #e57b68; --tint: #1d2340; --tint-line: #2c3563;
+  --mark: rgba(125, 147, 255, 0.3); --mark-ink: #fff;
+  --tile: #2e2e2b; --tile-ink: #bdbcb6; --switch-off: #45453f;
+  --scrim: rgba(0, 0, 0, 0.45); --shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --toast: #2a2a27; --toast-ink: #f2f2ee; --toast-link: #a9b8ff;
+  color-scheme: dark;
+}

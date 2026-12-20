@@ -124,7 +124,7 @@ function Body({ data }: { data: Overview }) {
             <div class="muted pop-small">
               Active {timeAgo(working.lastTouched)}. {working.frozen ? "Rules won't move these tabs." : 'Idle, so it can be sorted or parked.'}
             </div>
-            <div class="pop-favs">{working.tabs.slice(0, 8).map((t) => <Favicon url={t.favIconUrl} />)}</div>
+            <div class="pop-favs">{working.tabs.slice(0, 8).map((t) => <Favicon url={t.favIconUrl} page={t.url} />)}</div>
           </button>
         </section>
       )}
