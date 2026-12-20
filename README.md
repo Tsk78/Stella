@@ -21,10 +21,12 @@ Needs full Xcode. No Apple Developer account.
 
 ```sh
 npm install
-npm run safari    # builds the extension, builds apple/Stella with ad-hoc signing, opens Stella.app
+npm run safari    # builds the extension and apple/Stella (ad-hoc signed), installs it to ~/Applications, opens it
 ```
 
 Then in Safari: **Settings → Advanced → Show features for web developers**, then **Settings → Developer → Allow unsigned extensions** (Safari turns this off every time it quits), then turn on Stella in **Settings → Extensions**.
+
+Safari won't list the extension if the app runs from inside `~/Documents`, which is why the script installs it to `~/Applications`. For a quick try without the app, Safari's **Add Temporary Extension…** also accepts `.output/safari-mv3` (until Safari quits).
 
 The Xcode project in `apple/` was made by `xcrun safari-web-extension-converter` and points at `.output/safari-mv3` by relative path, so rebuild the extension before every Xcode build. If a build adds a new top-level file, run the converter again with `--rebuild-project`.
 
