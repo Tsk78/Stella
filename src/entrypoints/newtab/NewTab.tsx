@@ -48,7 +48,7 @@ export function NewTab() {
         <Compass />
         <Anchor />
         <div class="nt-brand">
-          <Star />
+          <Star size={64} />
           <h1>Stella</h1>
         </div>
         <div class="nt-search st-dark">
@@ -133,7 +133,7 @@ function WorkingCard({ working, fallback, revealed }: { working?: WorkingSetView
       <h2>{title}</h2>
       <p class="nt-sub">{sub}</p>
       <div class="nt-cons">
-        <Constellation items={tabs.slice(0, 6).map((t) => ({ id: t.id, title: t.title }))} width={468} height={270} revealed={revealed} />
+        <Constellation items={tabs.slice(0, 6).map((t) => ({ id: t.id, title: t.title }))} revealed={revealed} />
       </div>
       <div class="nt-actions">
         <button class="nt-primary" onClick={() => tabs[0] && void send({ type: 'focusTab', tabId: tabs[0].id })}>Go back to it</button>
@@ -187,7 +187,7 @@ function AlsoOpen({ item, revealed }: { item?: WorkingSetView | GroupView; revea
     <div class="frost2 nt-small">
       <div class="nt-kicker">Also open</div>
       <div style={{ margin: '14px 0 10px' }}>
-        <Constellation items={tabs.slice(0, 4).map((t) => ({ id: t.id, title: t.title }))} width={176} height={64} revealed={revealed} labels={false} small />
+        <Constellation items={tabs.slice(0, 4).map((t) => ({ id: t.id, title: t.title }))} revealed={revealed} labels={false} small />
       </div>
       <div class="nt-item truncate">{name}</div>
       <div class="nt-faint">{plural(tabs.length, 'tab')} · {timeAgo(when)}</div>

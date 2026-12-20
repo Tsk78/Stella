@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { shortTitle } from '../../core/url';
 
 /** Line-art constellations from Suraj's new tab mockup: an atom, a compass and an anchor. */
@@ -65,13 +66,14 @@ export interface Node {
  * Lay tabs out as a constellation: points around a loose ellipse, jittered by tab id so the
  * shape is stable between visits, joined in order into a closed outline.
  */
-export function layout(items: { id: number; title: string }[], w: number, h: number, pad = 40): Node[] {
+export function layout(items: { id: number; title: string }[], w: number, h: number, pad = 40, labelRoom = 0): Node[] {
   const n = items.length;
   if (!n) return [];
-  if (n === 1) return [{ x: w * 0.3, y: h * 0.5, label: shortTitle(items[0].title, 40), primary: true, left: false }];
+  if (n === 1) return [{ x: w * 0.3, y: h * 0.5, label: shortTitle(items[0].title, 60), primary: true, left: false }];
   const cx = w / 2;
   const cy = h / 2;
-  const rx = w / 2 - pad - 70;
+  // Leave room on both sides for labels, so they stay inside the panel.
+  const rx = Math.max(w * 0.12, w / 2 - pad - labelRoom);
   const ry = h / 2 - pad / 2;
   const start = Math.PI * (0.92 + rand(items[0].id) * 0.16);
   const step = (Math.PI * 2) / n;
@@ -80,28 +82,51 @@ export function layout(items: { id: number; title: string }[], w: number, h: num
     const a = start + i * step + (rand(t.id + i) - 0.5) * step * 0.33;
     const r = 0.8 + rand(t.id * 7) * 0.2;
     const x = cx + Math.cos(a) * rx * r;
-    return { x, y: cy + Math.sin(a) * ry * r, label: shortTitle(t.title, 40), primary: i === 0, left: x < cx - 8 };
+    return { x, y: cy + Math.sin(a) * ry * r, label: shortTitle(t.title, 60), primary: i === 0, left: x < cx - 8 };
   });
 }
 
-export function Constellation({ items, width, height, revealed, labels = true, small = false }: { items: { id: number; title: string }[]; width: number; height: number; revealed: boolean; labels?: boolean; small?: boolean }) {
-  const nodes = layout(items, width, height, small ? 10 : 40);
+/** The size of an element, kept up to date. */
+function useSize(): [preact.RefObject<HTMLDivElement>, { w: number; h: number }] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize({ w: Math.round(e.contentRect.width), h: Math.round(e.contentRect.height) }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size];
+}
+
+/**
+ * Tabs drawn as a constellation that fills its box. Sizes come from CSS (rem), so it grows
+ * with the page. Labels fan outwards and are cut off with an ellipsis at the box's edge.
+ */
+export function Constellation({ items, revealed, labels = true, small = false }: { items: { id: number; title: string }[]; revealed: boolean; labels?: boolean; small?: boolean }) {
+  const [ref, { w: width, h: height }] = useSize();
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const nodes = width && height ? layout(items, width, height, small ? 10 : 2.5 * rem, labels ? Math.min(width * 0.26, 12 * rem) : 0) : [];
   const d = nodes.length > 1 ? 'M' + nodes.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L') + (nodes.length > 2 && !small ? 'Z' : '') : '';
+  const dot = (small ? 2.6 : 3.4) * (rem / 16);
   return (
-    <div class="cons" style={{ width, height }}>
-      <svg aria-hidden="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`} fill="none">
-        <g class={`draw${revealed ? '' : ' undrawn'}`} stroke={small ? 'rgba(220,228,255,.4)' : 'rgba(220,228,255,.55)'} stroke-width="1">
-          <path d={d} pathLength={1200} />
-        </g>
-        <g fill="#fff" class="glow">
-          {nodes.map((p) => <circle cx={p.x} cy={p.y} r={p.primary ? 5 : small ? 2.6 : 3.4} />)}
-        </g>
-      </svg>
+    <div class="cons" ref={ref}>
+      {width > 0 && (
+        <svg aria-hidden="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`} fill="none">
+          <g class={`draw${revealed ? '' : ' undrawn'}`} stroke={small ? 'rgba(220,228,255,.4)' : 'rgba(220,228,255,.55)'} stroke-width="1">
+            <path d={d} pathLength={1200} />
+          </g>
+          <g fill="#fff" class="glow">
+            {nodes.map((p) => <circle cx={p.x} cy={p.y} r={p.primary ? dot * 1.5 : dot} />)}
+          </g>
+        </svg>
+      )}
       {labels &&
         nodes.map((p) => (
           <span
             class={`cons-label${p.primary ? ' cons-primary' : ''}${p.left ? ' cons-left' : ''}`}
-            style={p.left ? { right: width - p.x + 12, top: p.y - 9, maxWidth: Math.max(110, p.x + 28) } : { left: p.x + 12, top: p.y - 9, maxWidth: Math.max(90, width - p.x + 20) }}
+            style={p.left ? { right: width - p.x + 0.75 * rem, top: p.y, maxWidth: Math.max(0, p.x - 0.75 * rem) } : { left: p.x + 0.75 * rem, top: p.y, maxWidth: Math.max(0, width - p.x - 0.75 * rem) }}
           >
             {p.label}
           </span>
