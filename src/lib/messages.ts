@@ -71,6 +71,8 @@ export type Msg =
   /** Move open tabs into a group, a new group, or out of any group. Logged with undo. */
   | { type: 'moveTabs'; tabIds: number[]; to: MoveTarget }
   | { type: 'closeTabs'; tabIds: number[] }
+  /** One tab of a parked group: open just that tab, or drop it from the group. */
+  | { type: 'parkedTab'; groupId: number; tabId: number; action: 'wake' | 'remove' }
   /** Unload a tab from memory without closing it. Chromium only. */
   | { type: 'sleepTabs'; tabIds: number[] }
   | { type: 'editGroup'; groupId: number; title?: string; color?: GroupColor }

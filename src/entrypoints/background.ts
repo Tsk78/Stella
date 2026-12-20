@@ -793,14 +793,16 @@ export default defineBackground(() => {
       // Opening a parked group's tab wakes the group's bookkeeping.
       const tab = await browser.tabs.get(tabId).catch(() => null);
       const gid = tab ? await strip.groupIdOf(tab) : NO_GROUP;
-      // On Safari the rest of a parked group is closed: one open tab does not wake it.
-      if (gid !== NO_GROUP && !(await strip.storedTabs(gid)).length) {
+      // One open tab does not wake a parked group while the rest still sleep: on Safari they are
+      // closed and stored, on Brave unloaded. "Wake this tab" relies on that.
+      if (gid !== NO_GROUP) {
         const gr = await strip.getGroup(gid);
+        const asleep = (await strip.storedTabs(gid)).length > 0 || (await strip.tabsInGroup(gid)).some((t) => t.id !== tabId && t.discarded);
         if (gr?.title) {
           await updateProfileData((p) => {
             const m = (p.groupMeta[gr.title!] ??= {});
             m.lastOpened = now;
-            delete m.parkedAt;
+            if (!asleep) delete m.parkedAt;
           });
         }
       }
@@ -897,6 +899,21 @@ export default defineBackground(() => {
         const entry = await log(`Closed ${msg.tabIds.length === 1 ? 'a tab' : `${msg.tabIds.length} tabs`}`, ops, false);
         await broadcastChanged();
         return { ok: true, logId: entry?.id };
+      }
+      case 'parkedTab': {
+        if (msg.tabId < 0) {
+          // A Safari parked group keeps closed tabs as stored links; ids count down from -1.
+          const opened = await strip.takeStored(msg.groupId, -1 - msg.tabId, msg.action === 'wake');
+          if (opened != null) await focusTab(opened);
+        } else if (msg.action === 'wake') {
+          await strip.updateGroup(msg.groupId, { collapsed: false }).catch(() => undefined);
+          await focusTab(msg.tabId);
+          const t = await browser.tabs.get(msg.tabId).catch(() => null);
+          if (t?.discarded) await browser.tabs.reload(msg.tabId).catch(() => undefined);
+        } else {
+          await log('Removed a tab from a parked group', await closeTabs([msg.tabId]), false);
+        }
+        return broadcastChanged();
       }
       case 'sleepTabs': {
         const live = (await Promise.all(msg.tabIds.map((id) => browser.tabs.get(id).catch(() => null)))).filter((t): t is Browser.tabs.Tab => !!t);

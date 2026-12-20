@@ -5,7 +5,7 @@ import { age, DOT, plural, timeAgo } from '../../ui/format';
 import { useOverview } from '../../ui/hooks';
 import { Favicon, Mark, SearchIcon } from '../../ui/icons';
 import { Menu, useMenu, type MenuEntry } from '../../ui/Menu';
-import { groupMenu, hostOf, move, openPage, tabMenu, type TabRef } from '../../ui/tabActions';
+import { groupMenu, hostOf, move, openPage, parkedTab, tabMenu, type TabRef } from '../../ui/tabActions';
 import { More } from '../popup/GroupDetail';
 
 type Row = TabRef & { favIconUrl?: string };
@@ -106,8 +106,9 @@ export function Groups() {
     },
   });
 
-  const rows = (list: Row[], groupId: number | null) =>
-    list.map((t) => {
+  const rows = (list: Row[], groupId: number | null) => {
+    const asleep = groupId != null && !!data.groups.find((g) => g.id === groupId)?.parked;
+    return list.map((t) => {
       const live = t.id > 0;
       const items = () => (picked.size > 1 && picked.has(t.id) ? pickedMenu() : tabMenu(t, data, groupId));
       return (
@@ -120,11 +121,12 @@ export function Groups() {
         >
           <button
             class="gp-row-main"
-            title={live ? t.url : 'Opens again when you wake the group'}
+            title={asleep ? `Wake just this tab: ${t.url}` : t.url}
             onClick={(e) => {
-              if (!live) return;
-              if (e.metaKey || e.ctrlKey || e.shiftKey) return pick(e, t, list);
+              if (live && (e.metaKey || e.ctrlKey || e.shiftKey)) return pick(e, t, list);
               if (picked.size) return setPicked(new Set());
+              // In a parked group, a click wakes just that tab.
+              if (asleep) return void parkedTab(groupId!, t.id, 'wake');
               void send({ type: 'focusTab', tabId: t.id });
             }}
           >
@@ -133,12 +135,18 @@ export function Groups() {
             {hostOf(t.url) && <span class="truncate gp-row-host">{hostOf(t.url)}</span>}
             {live && t.discarded && <span class="gp-asleep">Asleep</span>}
           </button>
+          {asleep && (
+            <button class="btn-ghost gp-row-x" aria-label={`Remove ${t.title} from parked`} title="Remove from parked" onClick={() => void parkedTab(groupId!, t.id, 'remove')}>
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
+            </button>
+          )}
           <button class="btn-ghost gp-row-more" aria-label={`More for ${t.title}`} aria-haspopup="menu" onClick={(e) => openMenu(e, t.title, items())}>
             <More size={14} />
           </button>
         </li>
       );
     });
+  };
 
   const pickedMenu = (): MenuEntry[] => {
     const ids = [...picked];
@@ -211,7 +219,7 @@ export function Groups() {
         )}
         {g.parked && (
           <div class="gp-card-foot">
-            <button class="btn btn-sm" onClick={() => void send({ type: 'wake', groupId: g.id })}>Wake {plural(g.tabCount, 'tab')}</button>
+            <button class="btn btn-sm" onClick={() => void send({ type: 'wake', groupId: g.id })}>Wake all {plural(g.tabCount, 'tab')}</button>
           </div>
         )}
       </article>

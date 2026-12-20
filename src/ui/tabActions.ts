@@ -33,10 +33,18 @@ function targets(data: Overview, except?: number): GroupView[] {
   return data.groups.filter((g) => !g.parked && g.id !== except).sort((a, b) => b.lastUsed - a.lastUsed);
 }
 
+/** Open one tab of a parked group, or drop it from the group. */
+export const parkedTab = (groupId: number, tabId: number, action: 'wake' | 'remove') => send({ type: 'parkedTab', groupId, tabId, action });
+
 export function tabMenu(tab: TabRef, data: Overview, groupId: number | null, after?: () => void): MenuEntry[] {
-  // A parked Safari group keeps its tabs as links only. They open again with the group.
-  if (tab.id < 0) {
-    return [{ label: 'Copy link', onSelect: () => void copyLink(tab.url) }];
+  const parked = groupId != null && data.groups.find((g) => g.id === groupId)?.parked;
+  if (parked) {
+    return [
+      { label: 'Wake this tab', onSelect: () => void parkedTab(groupId!, tab.id, 'wake').then(() => after?.()) },
+      { label: 'Copy link', onSelect: () => void copyLink(tab.url) },
+      'sep',
+      { label: 'Remove from parked', danger: true, onSelect: () => void parkedTab(groupId!, tab.id, 'remove') },
+    ];
   }
   const done = <T,>(p: Promise<T>) => void p.then(() => after?.());
   const dest = targets(data, groupId ?? undefined);

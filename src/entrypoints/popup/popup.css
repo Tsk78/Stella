@@ -62,12 +62,12 @@ body { width: 380px; }
 .gd-tab { position: relative; display: flex; align-items: center; border-radius: 6px; }
 .gd-tab:hover { background: var(--hover); }
 .gd-tab-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 7px 36px 7px 10px; border: 0; background: none; text-align: left; cursor: pointer; border-radius: 6px; }
-.gd-tab-main:disabled { cursor: default; }
+.gd-stored .gd-tab-main { padding-right: 64px; }
+.gd-tab-x { position: absolute; right: 34px; width: 28px; height: 28px; opacity: 0; }
+.gd-tab:hover .gd-tab-x, .gd-tab-x:focus-visible { opacity: 1; }
 .gd-tab-text { min-width: 0; display: flex; flex-direction: column; }
 .gd-tab-title { font-size: 13px; line-height: 18px; }
 .gd-tab-host { font-size: 11.5px; line-height: 16px; color: var(--faint); }
-.gd-stored .gd-tab-title { color: var(--muted); }
-.gd-stored .fav, .gd-stored .fav-letter, .gd-stored img { opacity: 0.6; }
 .gd-tab-more { position: absolute; right: 4px; width: 28px; height: 28px; opacity: 0; }
 .gd-tab:hover .gd-tab-more, .gd-tab-more:focus-visible, .gd-tab-more[aria-expanded='true'] { opacity: 1; }
 .gd-tip { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line-2); font-size: 11.5px; color: var(--faint); }

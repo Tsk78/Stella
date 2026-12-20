@@ -104,7 +104,22 @@ function useSize(): [preact.RefObject<HTMLDivElement>, { w: number; h: number }]
  * Tabs drawn as a constellation that fills its box. Sizes come from CSS (rem), so it grows
  * with the page. Labels fan outwards and are cut off with an ellipsis at the box's edge.
  */
-export function Constellation({ items, revealed, labels = true, small = false }: { items: { id: number; title: string }[]; revealed: boolean; labels?: boolean; small?: boolean }) {
+export function Constellation({
+  items,
+  revealed,
+  labels = true,
+  small = false,
+  onPick,
+  onItemMenu,
+}: {
+  items: { id: number; title: string }[];
+  revealed: boolean;
+  labels?: boolean;
+  small?: boolean;
+  /** Each star (and its label) goes to its tab. */
+  onPick?: (id: number) => void;
+  onItemMenu?: (e: MouseEvent, id: number) => void;
+}) {
   const [ref, { w: width, h: height }] = useSize();
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const nodes = width && height ? layout(items, width, height, small ? 10 : 2.5 * rem, labels ? Math.min(width * 0.26, 12 * rem) : 0) : [];
@@ -122,15 +137,35 @@ export function Constellation({ items, revealed, labels = true, small = false }:
           </g>
         </svg>
       )}
-      {labels &&
-        nodes.map((p) => (
-          <span
-            class={`cons-label${p.primary ? ' cons-primary' : ''}${p.left ? ' cons-left' : ''}`}
-            style={p.left ? { right: width - p.x + 0.75 * rem, top: p.y, maxWidth: Math.max(0, p.x - 0.75 * rem) } : { left: p.x + 0.75 * rem, top: p.y, maxWidth: Math.max(0, width - p.x - 0.75 * rem) }}
-          >
-            {p.label}
-          </span>
+      {onPick &&
+        nodes.map((p, i) => (
+          <button
+            class="cons-hit"
+            style={{ left: p.x, top: p.y }}
+            aria-label={`Go to ${p.label}`}
+            title={p.label}
+            onClick={(e) => { e.stopPropagation(); onPick(items[i].id); }}
+            onContextMenu={(e) => onItemMenu?.(e, items[i].id)}
+          />
         ))}
+      {labels &&
+        nodes.map((p, i) => {
+          const style = p.left ? { right: width - p.x + 0.75 * rem, top: p.y, maxWidth: Math.max(0, p.x - 0.75 * rem) } : { left: p.x + 0.75 * rem, top: p.y, maxWidth: Math.max(0, width - p.x - 0.75 * rem) };
+          const cls = `cons-label${p.primary ? ' cons-primary' : ''}${p.left ? ' cons-left' : ''}`;
+          return onPick ? (
+            <button
+              class={cls}
+              style={style}
+              tabIndex={-1}
+              onClick={(e) => { e.stopPropagation(); onPick(items[i].id); }}
+              onContextMenu={(e) => onItemMenu?.(e, items[i].id)}
+            >
+              {p.label}
+            </button>
+          ) : (
+            <span class={cls} style={style}>{p.label}</span>
+          );
+        })}
     </div>
   );
 }

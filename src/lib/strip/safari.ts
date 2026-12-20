@@ -305,6 +305,33 @@ export const safariStrip: TabStrip = {
     return opened[0]?.id ?? g.members[0]?.tabId;
   },
 
+  async takeStored(groupId, index, open) {
+    const g = (await load()).groups.find((x) => x.id === groupId);
+    const t = g?.parked[index];
+    if (!g || !t) return undefined;
+    let opened: number | undefined;
+    if (open) {
+      const win = await browser.windows.get(g.windowId).catch(() => null);
+      const windowId = win?.id ?? (await browser.windows.getLastFocused()).id!;
+      opened = (await browser.tabs.create({ url: t.url, windowId, active: false }).catch(() => null))?.id ?? undefined;
+      if (opened == null) return undefined;
+      await touch([opened]);
+    }
+    await withState((st) => {
+      const groups = st.groups
+        .map((x) =>
+          x.id === groupId
+            ? { ...x, parked: x.parked.filter((_, i) => i !== index), members: opened != null ? [...x.members, { tabId: opened, url: t.url }] : x.members }
+            : x,
+        )
+        // A parked group with nothing left, open or stored, is gone.
+        .filter((x) => x.members.length || x.parked.length);
+      return { state: { ...st, groups }, result: undefined };
+    });
+    if (opened != null) await layout(groupId);
+    return opened;
+  },
+
   async discard() {
     return [];
   },
