@@ -72,6 +72,7 @@
             { "path": "../../../.output/safari-mv3/content-scripts", "target-membership": [ "Stella Extension/resources" ] },
             { "path": "../../../.output/safari-mv3/manifest.json", "target-membership": [ "Stella Extension/resources" ] },
             { "path": "../../../.output/safari-mv3/options.html", "target-membership": [ "Stella Extension/resources" ] },
+            { "path": "../../../.output/safari-mv3/groups.html", "target-membership": [ "Stella Extension/resources" ] },
             { "path": "../../../.output/safari-mv3/assets", "target-membership": [ "Stella Extension/resources" ] },
             { "path": "../../../.output/safari-mv3/icon-128.png", "target-membership": [ "Stella Extension/resources" ] },
             { "path": "../../../.output/safari-mv3/icon-32.png", "target-membership": [ "Stella Extension/resources" ] },
