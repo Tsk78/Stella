@@ -4,3 +4,7 @@ node_modules
 stats.html
 *.zip
 .DS_Store
+
+# Xcode wrapper app
+apple/build/
+xcuserdata/
