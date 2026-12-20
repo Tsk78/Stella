@@ -87,3 +87,9 @@ img.fav { background: none; }
 .st-foot-r { margin-left: auto; }
 .st-compact .st-field { height: 3.077em; padding: 0 0.923em; }
 .st-compact .st-field input { font-size: 1em; }
+
+/* Group colour: a muted edge on the row and the group name in its colour. Ungrouped stays neutral. */
+.st-row-g { position: relative; }
+.st-row-g::before { content: ''; position: absolute; left: 0; top: 0.769em; bottom: 0.769em; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--gc) 65%, transparent); }
+.st-group { color: var(--gc); }
+.st-group::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--gc); margin-right: 0.462em; vertical-align: 0.077em; }

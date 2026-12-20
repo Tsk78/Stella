@@ -33,6 +33,9 @@
   --toast: #1c1c1a;
   --toast-ink: #fff;
   --toast-link: #b7c4ff;
+  /* Group colours: the Chromium tab group hues, muted so they mark without shouting. */
+  --g-grey: #8a8984; --g-blue: #5b74b8; --g-red: #b8675e; --g-yellow: #a88a3c; --g-green: #5b8a68;
+  --g-pink: #ad6a8c; --g-purple: #7c6aab; --g-cyan: #4d8f9c; --g-orange: #b07a4a;
   color-scheme: light;
 }
 
@@ -48,6 +51,9 @@
     --tile: #2e2e2b; --tile-ink: #bdbcb6; --switch-off: #45453f;
     --scrim: rgba(0, 0, 0, 0.45); --shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
     --toast: #2a2a27; --toast-ink: #f2f2ee; --toast-link: #a9b8ff;
+
+    --g-grey: #8f8e88; --g-blue: #8fa3d9; --g-red: #d4918a; --g-yellow: #cdb377; --g-green: #8fb89a;
+    --g-pink: #cf98b4; --g-purple: #a99ad1; --g-cyan: #86b9c4; --g-orange: #d1a27a;
     color-scheme: dark;
   }
 }
@@ -61,5 +67,7 @@
   --tile: #2e2e2b; --tile-ink: #bdbcb6; --switch-off: #45453f;
   --scrim: rgba(0, 0, 0, 0.45); --shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
   --toast: #2a2a27; --toast-ink: #f2f2ee; --toast-link: #a9b8ff;
+  --g-grey: #8f8e88; --g-blue: #8fa3d9; --g-red: #d4918a; --g-yellow: #cdb377; --g-green: #8fb89a;
+  --g-pink: #cf98b4; --g-purple: #a99ad1; --g-cyan: #86b9c4; --g-orange: #d1a27a;
   color-scheme: dark;
 }

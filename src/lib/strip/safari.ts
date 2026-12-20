@@ -19,6 +19,7 @@ import { hasUnsavedInput } from '../unsaved';
 import type { GroupPatch, Tab, TabStrip } from './types';
 
 const KEY = 'safariGroups';
+const ICONS = 'safariIcons';
 const SEEN = 'safariSeen';
 
 const lite = (g: VGroup): GroupLite => ({ id: g.id, windowId: g.windowId, title: g.title, color: g.color, collapsed: g.collapsed });
@@ -62,6 +63,29 @@ async function pruneDead(): Promise<void> {
     const dead = new Set(st.groups.flatMap((g) => g.members.map((m) => m.tabId)).filter((id) => !live.has(id)));
     return dead.size ? { state: removeMembers(st, dead), result: undefined } : { result: undefined };
   });
+}
+
+/** Remember a site's icon, from its <link rel=icon>. One small script per page load. */
+async function learnIcon(tabId: number, url: string): Promise<void> {
+  const res = await browser.scripting
+    .executeScript({
+      target: { tabId },
+      func: () => {
+        const links = Array.from(document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')) as HTMLLinkElement[];
+        // Prefer a small icon: the first rel=icon, else the touch icon.
+        const icon = links.find((l) => /(^|\s)icon(\s|$)/.test(l.rel)) ?? links[0];
+        return icon?.href ?? null;
+      },
+    })
+    .catch(() => null);
+  const href = res?.[0]?.result as string | null | undefined;
+  if (!href || !/^(https?:|data:image\/)/.test(href)) return;
+  const origin = new URL(url).origin;
+  const { [ICONS]: cur } = await browser.storage.session.get(ICONS);
+  const map = (cur as Record<string, string> | undefined) ?? {};
+  if (map[origin] === href) return;
+  map[origin] = href;
+  await browser.storage.session.set({ [ICONS]: map });
 }
 
 const groupListeners: ((g: GroupLite) => void)[] = [];
@@ -129,6 +153,10 @@ export const safariStrip: TabStrip = {
         const g = (await load()).groups.find((x) => x.members.some((m) => m.tabId === left));
         if (g) await layout(g.id);
       })();
+    });
+    // Safari gives tabs no favIconUrl. Read the page's own icon link once it loads.
+    browser.tabs.onUpdated.addListener((tabId, info, tab) => {
+      if (info.status === 'complete' && tab.url && /^https?:/.test(tab.url)) void learnIcon(tabId, tab.url);
     });
     // A page load drops the title mark: put it back.
     browser.tabs.onUpdated.addListener((tabId, info) => {
@@ -279,6 +307,21 @@ export const safariStrip: TabStrip = {
 
   async discard() {
     return [];
+  },
+
+  async iconLookup() {
+    const { [ICONS]: cur } = await browser.storage.session.get(ICONS);
+    const map = (cur as Record<string, string> | undefined) ?? {};
+    return (url: string) => {
+      try {
+        const u = new URL(url);
+        if (!/^https?:$/.test(u.protocol)) return undefined;
+        // Most sites serve /favicon.ico even without a link tag. A miss falls back to a letter.
+        return map[u.origin] ?? `${u.origin}/favicon.ico`;
+      } catch {
+        return undefined;
+      }
+    };
   },
 
   async applyLayout() {

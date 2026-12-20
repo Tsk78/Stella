@@ -373,7 +373,8 @@ export default defineBackground(() => {
   async function overview(): Promise<Overview> {
     const { rawTabs, tabs, groups, g, p, s, stored } = await snapshotWorld();
     const now = Date.now();
-    const fav = new Map(rawTabs.map((t) => [t.id!, t.favIconUrl]));
+    const icons = await strip.iconLookup();
+    const fav = new Map(rawTabs.map((t) => [t.id!, t.favIconUrl ?? icons(t.url ?? '')]));
     const groupViews: GroupView[] = groups.map((gr) => {
       const members = tabs.filter((t) => t.groupId === gr.id).sort((a, b) => a.index - b.index);
       const meta = p.groupMeta[gr.title];
@@ -482,6 +483,7 @@ export default defineBackground(() => {
 
   async function searchData(allProfiles: boolean): Promise<SearchEntry[]> {
     const { rawTabs, tabs, groups, g, p, stored } = await snapshotWorld();
+    const icons = await strip.iconLookup();
     const gById = new Map(groups.map((x) => [x.id, x]));
     const entries: SearchEntry[] = [];
     const mru = (await getSession()).mru;
@@ -492,13 +494,13 @@ export default defineBackground(() => {
       const gr = lite.groupId !== NO_GROUP ? gById.get(lite.groupId) : undefined;
       const parked = gr && p.groupMeta[gr.title]?.parkedAt;
       if (parked) continue;
-      entries.push({ key: `t${t.id}`, kind: 'tab', title: lite.title, url: lite.url, group: gr?.title, note: gr ? p.groupMeta[gr.title]?.note : undefined, tabId: lite.id, favIconUrl: t.favIconUrl });
+      entries.push({ key: `t${t.id}`, kind: 'tab', title: lite.title, url: lite.url, group: gr?.title, groupColor: gr?.color, note: gr ? p.groupMeta[gr.title]?.note : undefined, tabId: lite.id, favIconUrl: t.favIconUrl ?? icons(lite.url) });
     }
     for (const gr of groups) {
       const m = p.groupMeta[gr.title];
       if (!m?.parkedAt) continue;
       const members = [...tabs.filter((t) => t.groupId === gr.id), ...(stored.get(gr.id) ?? [])];
-      entries.push({ key: `p${gr.id}`, kind: 'parked', title: gr.title, url: members.map((t) => t.url + ' ' + t.title).join(' '), note: m.note, groupTitle: gr.title, tabCount: members.length });
+      entries.push({ key: `p${gr.id}`, kind: 'parked', title: gr.title, groupColor: gr.color, url: members.map((t) => t.url + ' ' + t.title).join(' '), note: m.note, groupTitle: gr.title, tabCount: members.length });
     }
     const profiles = allProfiles ? g.profiles : g.profiles.filter((x) => x.id === g.activeProfile);
     for (const prof of profiles) {

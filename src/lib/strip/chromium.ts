@@ -115,6 +115,10 @@ export const chromiumStrip: TabStrip = {
 
   async applyLayout() {},
 
+  async iconLookup() {
+    return () => undefined;
+  },
+
   onGroupUpdated(cb) {
     browser.tabGroups.onUpdated.addListener((g) => cb(lite(g)));
   },
